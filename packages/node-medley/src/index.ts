@@ -122,7 +122,8 @@ Medley.prototype.requestAudioStream = async function(options: RequestAudioOption
       return this.updateAudioStream(streamId, newOptions)
     },
     getLatency: () => {
-      const r = buffering + (stream.readableLength / bytesPerSample / 2);
+      // Samples waiting in the native ring buffer, not yet pulled into the stream
+      const r = buffering + getSamplesReady() + (stream.readableLength / bytesPerSample / 2);
       const bufferDelay = (r / sampleRate * 1000);
       return bufferDelay + this['*$reqAudio$getLatency'](streamId);
 
