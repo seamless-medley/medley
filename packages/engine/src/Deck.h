@@ -86,6 +86,12 @@ public:
 
     bool readVariation(const juce::String& name, AudioBuffer<float>& outBuffer, int64 primaryPositionSamples, int numSamples);
 
+    /// The variation this deck blends into its own output, empty for none
+    void setActiveVariation(const juce::String& name);
+
+    /// 0 = primary only, 1 = variation only, a deck without the active variation always plays the primary
+    void setVariationMix(float wet) { variationMix.store(wet); }
+
     TrackPlay& getTrackPlay() { return trackPlay; }
 
     bool start();
@@ -276,7 +282,17 @@ private:
     CriticalSection sourceLock;
 
     std::map<juce::String, Variation> variations;
+    juce::String activeVariation;
     CriticalSection variationsLock;
+    std::atomic<float> variationMix{ 0.0f };
+    AudioBuffer<float> variationScratch;
+
+    /// Audio thread only
+    float lastVariationWet = 0.0f;
+    juce::String blendName;
+
+    /// Equal-power blend between the primary (already in the buffer) and the active variation, before the deck gain applies
+    void blendVariation(const AudioSourceChannelInfo& info);
     //
     ListenerList<Callback> listeners;
     //

@@ -13,6 +13,8 @@ namespace {
     constexpr float kLastSoundDuration = 1.25f;
     constexpr auto kLeadingScanningDuration = 25.0;
     constexpr float kLastSoundScanningDurartion = 20.0f;
+
+    constexpr double kVariationRampSeconds = 0.08;
 }
 
 namespace medley {
@@ -627,6 +629,9 @@ void Deck::getNextAudioBlock(const AudioSourceChannelInfo& info)
 
         stopped = !started;
 
+        // Blend before the gain, so that fading and gain correction apply to the variation as well
+        blendVariation(info);
+
         for (int i = info.buffer->getNumChannels(); --i >= 0;) {
             info.buffer->applyGainRamp(i, info.startSample, info.numSamples, lastGain, gain);
         }
@@ -1002,6 +1007,64 @@ bool Deck::hasVariation(const juce::String& name) const
 {
     const ScopedLock sl(variationsLock);
     return variations.count(name) > 0;
+}
+
+void Deck::setActiveVariation(const juce::String& name)
+{
+    const ScopedLock sl(variationsLock);
+    activeVariation = name;
+}
+
+void Deck::blendVariation(const AudioSourceChannelInfo& info)
+{
+    juce::String name;
+    {
+        const ScopedLock sl(variationsLock);
+        name = activeVariation;
+    }
+
+    // Clearing the active variation fades it out, instead of cutting it
+    float target = variationMix.load();
+
+    if (name.isEmpty()) {
+        name = blendName;
+        target = 0.0f;
+    }
+    else {
+        blendName = name;
+    }
+
+    if (name.isEmpty() || (target <= 0.0f && lastVariationWet <= 0.0f)) {
+        return;
+    }
+
+    const int numCh = info.buffer->getNumChannels();
+    const int numSamples = info.numSamples;
+
+    variationScratch.setSize(numCh, numSamples, false, false, true);
+
+    // The primary has already advanced by this block, hence the position is taken back.
+    // getNextReadPosition() is in the deck sample rate, which is what readVariation expects
+    if (!readVariation(name, variationScratch, getNextReadPosition() - numSamples, numSamples)) {
+        // Not available (yet, or exhausted), keep playing the primary
+        lastVariationWet = 0.0f;
+        return;
+    }
+
+    // Move toward the target within kVariationRampSeconds, a sudden change of the mix is heard as a click
+    const float step = (float)(numSamples / jmax(1.0, sampleRate * kVariationRampSeconds));
+    const float fromWet = lastVariationWet;
+    const float toWet = fromWet < target ? jmin(target, fromWet + step) : jmax(target, fromWet - step);
+
+    lastVariationWet = toWet;
+
+    const auto halfPi = MathConstants<float>::halfPi;
+
+    for (int ch = 0; ch < numCh; ch++) {
+        info.buffer->applyGainRamp(ch, info.startSample, numSamples, std::cos(fromWet * halfPi), std::cos(toWet * halfPi));
+        variationScratch.applyGainRamp(ch, 0, numSamples, std::sin(fromWet * halfPi), std::sin(toWet * halfPi));
+        info.buffer->addFrom(ch, info.startSample, variationScratch, ch, 0, numSamples, 1.0f);
+    }
 }
 
 bool Deck::readVariation(const juce::String& name, AudioBuffer<float>& outBuffer, int64 primaryPositionSamples, int numSamples)
