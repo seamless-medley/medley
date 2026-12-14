@@ -298,7 +298,6 @@ private:
         Fader fader;
 
         AudioBuffer<float> tapBuffer;
-        AudioBuffer<float> variationBuffer;
 
         juce::String currentVariation;
         std::atomic<float> variationMix{ 0.0f };
