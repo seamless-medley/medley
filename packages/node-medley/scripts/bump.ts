@@ -1,24 +1,30 @@
 import { writeFile } from 'node:fs/promises';
 import { argv } from 'node:process';
-import { inc, parse, ReleaseType } from 'semver';
+import { inc, parse, ReleaseType, SemVer } from 'semver';
 import { PackageJson } from 'type-fest';
 
-const types = ['major', 'minor', 'patch'];
+const types: ReleaseType[] = ['major', 'minor', 'patch'];
 
-async function bump(type: ReleaseType = 'patch') {
+const isReleaseType = (s: string): s is ReleaseType => types.includes(s as any);
+
+async function bump(rawType: string = 'patch') {
   const path = require.resolve('../package.json');
   const p = require(path) as Required<PackageJson>;
 
-  const isPre = !types.includes(type);
+  const type = isReleaseType(rawType) ? rawType : undefined;
 
-  p.version = isPre ? inc(p.version, 'prerelease', type)! : inc(p.version, type)!;
+  p.version = type ? inc(p.version, type)! : inc(p.version, 'prerelease', rawType)!;
 
-  const v = parse(p.version);
+  type S = SemVer & {
+    [K in ReleaseType]: string;
+  }
+
+  const v = parse(p.version) as S;
 
   if (v) {
     const lines = types.map(t => `#define MEDLEY_VERSION_${t.toUpperCase()} ${v[t]}`);
 
-    if (isPre) {
+    if (type === undefined) {
       lines.push(`#define MEDLEY_VERSION_PRE_RELEASE "${v.prerelease.join('.')}"`);
     }
 
@@ -31,4 +37,4 @@ async function bump(type: ReleaseType = 'patch') {
   await writeFile(path, JSON.stringify(p, null, 2) + '\n');
 }
 
-bump(argv[2] as any);
+bump(argv[2]);
