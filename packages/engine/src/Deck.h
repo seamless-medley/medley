@@ -200,6 +200,22 @@ private:
         double lastPosition = 0;
     };
 
+    /// Deletes released variations on the read-ahead thread.
+    /// Deleting a BufferingAudioSource waits for the read-ahead thread, so it is never done on the audio thread,
+    /// on the read-ahead thread itself the deletion does not wait.
+    class Reaper : public TimeSliceClient {
+    public:
+        int useTimeSlice() override;
+
+        void add(std::vector<Variation>&& doomed);
+
+        /// Delete everything pending, on the calling thread
+        void drain();
+    private:
+        std::vector<Variation> pending;
+        CriticalSection lock;
+    };
+
     void setVolume(float newVolume) {
         volume = newVolume;
         gain = gainCorrection * volume;
@@ -284,12 +300,16 @@ private:
     std::map<juce::String, Variation> variations;
     juce::String activeVariation;
     CriticalSection variationsLock;
+    Reaper reaper;
     std::atomic<float> variationMix{ 0.0f };
     AudioBuffer<float> variationScratch;
 
     /// Audio thread only
     float lastVariationWet = 0.0f;
     juce::String blendName;
+
+    /// Hand variations, which are no longer in `variations`, over to the reaper
+    void reapVariations(std::vector<Variation>&& doomed);
 
     /// Equal-power blend between the primary (already in the buffer) and the active variation, before the deck gain applies
     void blendVariation(const AudioSourceChannelInfo& info);
