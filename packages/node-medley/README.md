@@ -388,11 +388,12 @@ Forcefully transit to the next track with a fade-out effect.
 
 - `deckIndex` optional deck index, possible values are: `0`, `1`, `2`
 
-## `getDeckPositions(deckIndex)`
+## `getDeckPositions(deckIndex?)`
 
-- `deckIndex` *(number)* - Deck index, possible values are: `0`, `1`, `2`
+- `deckIndex` *(number?)* - Deck index, possible values are: `0`, `1`, `2`.
+  Without it, the method uses the main deck.
 
-Returns an `object` with:
+Throws a `RangeError` if `deckIndex` is not a valid deck. Otherwise, returns an `object` with:
 
 - `current` *(number?)* - Current playing position
 - `duration` *(number?)* - Total duration
@@ -404,11 +405,13 @@ Returns an `object` with:
 - `transitionStart` *(number?)*
 - `transitionEnd` *(number?)*
 
-## `getDeckMetadata(deckIndex)`
+## `getDeckMetadata(deckIndex?)`
 
-- `deckIndex` *(number)* - Deck index, possible values are: `0`, `1`, `2`
+- `deckIndex` *(number?)* - Deck index, possible values are: `0`, `1`, `2`.
+  Without it, the method uses the main deck.
 
-Returns [Metadata](#metadata) for the specified `deckIndex`
+Returns [Metadata](#metadata) for the specified `deckIndex`,
+or `undefined` if the deck has no track loaded.
 
 ## `getAvailableDevices()`
 
