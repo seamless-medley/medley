@@ -849,3 +849,6 @@ A `TrackInfo` can be either a `string` to file path, or an `object` with:
 # Demo musics
 Demo music from [Bensound.com](https://bensound.com)
 
+The variation demo (`demo/variation-demo`) uses music from [Free Stock Music](https://www.free-stock-music.com).
+See [`CREDITS.md`](demo/variation-demo/CREDITS.md) for the credits and the licences.
+
