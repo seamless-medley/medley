@@ -1106,11 +1106,7 @@ void Deck::blendVariation(const AudioSourceChannelInfo& info)
     variationScratch.setSize(numCh, numSamples, false, false, true);
 
     // The primary has already advanced by this block, hence the position is taken back.
-    // getNextReadPosition() is in the deck sample rate, which is what readVariation expects
     if (!readVariation(name, variationScratch, getNextReadPosition() - numSamples, numSamples)) {
-        // Not available (yet, or exhausted), keep playing the primary.
-        // The previous block ended with the primary attenuated by the blend, so it comes back up within this block,
-        // a jump straight to full level is heard as a click
         const float fromWet = lastVariationWet;
         lastVariationWet = 0.0f;
 

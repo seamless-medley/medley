@@ -304,14 +304,12 @@ private:
     std::atomic<float> variationMix{ 0.0f };
     AudioBuffer<float> variationScratch;
 
-    /// Audio thread only
     float lastVariationWet = 0.0f;
     juce::String blendName;
 
-    /// Hand variations, which are no longer in `variations`, over to the reaper
     void reapVariations(std::vector<Variation>&& doomed);
 
-    /// Equal-power blend between the primary (already in the buffer) and the active variation, before the deck gain applies
+    // Equal-power blend between the primary (already in the buffer) and the active variation, before the deck gain applies
     void blendVariation(const AudioSourceChannelInfo& info);
     //
     ListenerList<Callback> listeners;
