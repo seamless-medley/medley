@@ -293,6 +293,7 @@ It measures both values, so you can pass them on.
 
 To hear it, run `pnpm variation-demo`.
 The up and down arrow keys change `variationMix`, and the left and right arrow keys seek.
+The `N` key skips to the next track.
 
 # API
 

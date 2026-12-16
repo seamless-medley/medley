@@ -129,6 +129,12 @@ async function main() {
       process.exit();
     }
 
+    // N — skip to the next track
+    if (key === 'n' || key === 'N') {
+      log('[skip]');
+      medley.fadeOut();
+    }
+
     if (codes[0] === 0x1b && codes[1] === 0x5b) {
       // Up/Down — variation mix
       if (codes[2] === 0x41 || codes[2] === 0x42) {
