@@ -31,7 +31,7 @@
     "test": "ava",
     "package": "tsx scripts/package.ts",
     "bump-version": "tsx scripts/bump.ts",
-    "demo": "cross-env DEBUG=1 MEDLEY_DEV=1 tsx test/demo.ts"
+    "demo": "cross-env DEBUG=1 MEDLEY_DEV=1 tsx demo/demo.ts"
   },
   "gypfile": true,
   "dependencies": {
