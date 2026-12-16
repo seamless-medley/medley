@@ -15,6 +15,8 @@
 - Audio level normalization (in conjunction with ReplayGain)
 - Built-in audio limiter
 - Built-in Karaoke effect (vocal removal)
+- Track variations, other versions of a track (such as one without vocals)
+  which play in sync with the original
 - Audio level measurement
 - Play directly to audio device
 - Consumption of PCM data via Node.js streams
@@ -113,6 +115,7 @@ Currently, the supported file formats include: `wav`, `aiff`, `mp3`, `ogg`, `fla
 - [Reading audio level information](#reading-audio-level-information)
 - [Normalizing tracks audio level](#normalizing-tracks-audio-level)
 - [Custom transition point](#custom-transition-point)
+- [Track variations](#track-variations)
 
 ## Getting available audio devices
 
@@ -242,6 +245,55 @@ See also:
 - [TrackInfo](#trackinfo)
 - [Queue::add](#addtrack)
 
+## Track variations
+
+A variation is another audio file of the same track, such as a version without vocals.
+`node-medley` plays it in sync with the original, and you choose how much of each you hear.
+
+Give a track its variations when you add it to the queue:
+
+```ts
+queue.add({
+  path: '/music/song.mp3',
+  variations: {
+    noVocals: {
+      path: '/music/song-no_vocals.mp3',
+      offsetSeconds: -0.025, // optional
+      gainDb: 2.2            // optional
+    }
+  }
+});
+```
+
+Then pick a variation by name, and set how much of it you hear:
+
+```ts
+medley.currentVariation = 'noVocals';
+medley.variationMix = 1; // 0 is the original only, 1 is the variation only
+```
+
+Every deck follows these two properties, so your choice stays in place for the next track.
+A track without that variation plays the original.
+
+- A change of `variationMix`, or clearing `currentVariation`,
+  fades over about 80 milliseconds, so it makes no click.
+- The original plays whenever the variation is not ready, or when it has ended.
+- The engine opens the variation file when the track loads into a deck.
+  If it cannot open the file, it writes a warning to the log and the track plays the original.
+- The variation can have a different sample rate or file format from the original,
+  but it must have the same content and run at the same speed.
+
+If a track is in the queue already, or loaded in a deck,
+use [addTrackVariation](#addtrackvariationoriginalpath-name-variation).
+
+Use `offsetSeconds` and `gainDb` to line up the variation with the original.
+A tool that makes a variation, such as [Stemia](../stemia),
+may delay the audio a little and change its loudness.
+It measures both values, so you can pass them on.
+
+To hear it, run `pnpm variation-demo`.
+The up and down arrow keys change `variationMix`, and the left and right arrow keys seek.
+
 # API
 
 - [Functions](#functions)
@@ -265,6 +317,7 @@ See also:
         - [deleteAudioStream](#deleteaudiostreamid)
         - [getFx('karaoke')](#getfxtype-karaoke)
         - [setFx('karaoke')](#setfxtype-karaoke-params)
+        - [addTrackVariation](#addtrackvariationoriginalpath-name-variation)
     - Properties
         - [playing](#playing)
         - [paused](#paused)
@@ -273,6 +326,8 @@ See also:
         - [maximumFadeOutDuration](#maximumfadeoutduration)
         - [minimumLeadingToFade](#minimumleadingtofade)
         - [replayGainBoost](#replaygainboost)
+        - [currentVariation](#currentvariation)
+        - [variationMix](#variationmix)
         - [level](#level)
     - Events
         - [Deck Events](#deck-events)
@@ -303,6 +358,7 @@ See also:
         - [length](#length-property)
 
 - [TrackInfo](#trackinfo)
+- [TrackVariation](#trackvariation)
 - [Metadata](#metadata)
 
 ## Functions
@@ -563,6 +619,26 @@ The `params` is an `object` with:
 
 Returns `true` if succeeded.
 
+## `addTrackVariation(originalPath, name, variation)`
+
+Adds a variation to a track which is in the queue already, or loaded in a deck.
+See [Track variations](#track-variations).
+
+- `originalPath` *(string)* - File path of the track,
+  the same as its `path` in [TrackInfo](#trackinfo)
+
+- `name` *(string)* - Name of the variation
+
+- `variation` *([TrackVariation](#trackvariation))*
+
+The method adds the variation to every track in the queue with this path,
+and to every deck which has this track loaded.
+A deck starts using it at once.
+
+Returns `true` if it found at least one such track, and `false` if it found none.
+
+Throws a `TypeError` if a parameter is missing, or if `variation` is not an `object`.
+
 **Properties**
 
 ## `playing`
@@ -624,6 +700,33 @@ Default: `9.0`
 Gain (in dB) to boost for tracks with ReplayGain metadata embeded, default to 9.0dB.
 
 If a track has no ReplayGain metadata, this value is ignored.
+
+## `currentVariation`
+
+Type: `string | undefined`
+
+Name of the [variation](#track-variations) which every deck blends into its output.
+A deck without a variation of this name plays the original.
+
+Set it to `undefined` to stop using a variation, which then fades out.
+
+## `variationMix`
+
+Type: `number`
+
+Minimum: `0`
+
+Maximum: `1`
+
+Default: `0`
+
+How much of the [variation](#track-variations) you hear.
+
+`0` = The original only
+
+`1` = The variation only
+
+The engine limits a value outside this range to the nearest end.
 
 ## `level`
 
@@ -829,6 +932,23 @@ A `TrackInfo` can be either a `string` to file path, or an `object` with:
 - `disableNextLeadIn` *(boolean?)*
     - Disables the lead-in of the next track, useful for transitioning from jingles/sweepers.
     - The lead-in is the position where it is considered as the start singing point, usually presented in a track which has smooth/long beginning.
+
+- `variations` *(object?)* - Other versions of the track.
+  The keys are the variation names, and each value is a [TrackVariation](#trackvariation).
+  See [Track variations](#track-variations).
+
+# TrackVariation
+
+An `object` with:
+
+- `path` *(string)* - File path of the variation
+
+- `offsetSeconds` *(number?)* - Default: `0`.
+  The engine plays the variation at the position of the original minus this value.
+  A negative value reads the variation ahead, which fixes a variation that starts late.
+
+- `gainDb` *(number?)* - Default: `0`.
+  Gain of the variation, in **dB**, to match its loudness to the original.
 
 # Metadata
   - `title` *(string?)*
