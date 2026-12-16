@@ -34,6 +34,8 @@ const ansi = {
   restoreCursor: `${ESC}8`,
   cursorHome: `${CSI}H`,
   eraseLine: `${CSI}K`,
+  dim: `${CSI}2m`,
+  reset: `${CSI}0m`,
   moveTo: (row: number, col = 1) => `${CSI}${row};${col}H`,
   scrollRegion: (top: number, bottom: number) => `${CSI}${top};${bottom}r`,
 };
@@ -42,11 +44,17 @@ async function main() {
   const { queue, medley } = createMedley({ logging: false });
 
   const rows = () => process.stdout.rows ?? 24;
-  const hudRow = (n: 1 | 2) => ansi.moveTo(rows() - 2 + n);
+
+  // The HUD takes the last 3 rows, the log scrolls above it
+  const hudHeight = 3;
+  const logBottom = () => rows() - hudHeight;
+  const hudRow = (n: 1 | 2 | 3) => ansi.moveTo(logBottom() + n);
+
+  const hint = '◀ ▶ seek   ⬆ ⬇ mix   N next track   Ctrl+C quit';
 
   function setupTerminal() {
     process.stdout.write(
-      ansi.scrollRegion(1, rows() - 2) +
+      ansi.scrollRegion(1, logBottom()) +
       ansi.cursorHome
     );
   }
@@ -78,12 +86,14 @@ async function main() {
       `pos ◀    ${seekChars.join('')}    ▶  ${cur.toFixed(1)}/${dur.toFixed(1)}s` +
       hudRow(2) + ansi.eraseLine +
       `mix ⬇dry ${mixChars.join('')} ⬆wet  ${(medley.variationMix * 100).toFixed(0)}%` +
+      hudRow(3) + ansi.eraseLine +
+      `${ansi.dim}${hint}${ansi.reset}` +
       ansi.restoreCursor
     );
   };
 
   function log(...args: any[]) {
-    process.stdout.write(ansi.saveCursor + ansi.moveTo(rows() - 2));
+    process.stdout.write(ansi.saveCursor + ansi.moveTo(logBottom()));
     console.log(...args);
     process.stdout.write(ansi.restoreCursor);
     render();
