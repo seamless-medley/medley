@@ -70,6 +70,10 @@ Deck::Deck(uint8_t index, const String& name, ILoggerWriter* logWriter, AudioFor
 Deck::~Deck() {
     releaseChainedResources();
     unloadTrackInternal();
+
+    // Whatever the reaper has not got to yet
+    readAheadThread.removeTimeSliceClient(&reaper);
+    reaper.drain();
 }
 
 void Deck::log(medley::LogLevel level, const String& s) {
@@ -268,13 +272,22 @@ void Deck::unloadTrackInternal()
     stopped = true;
     fadingOut = false;
 
-    // Release variations
+    // Release variations.
     {
-        const ScopedLock sl(variationsLock);
-        for (auto& [n, var] : variations) {
-            var.release();
+        std::vector<Variation> released;
+
+        {
+            const ScopedLock sl(variationsLock);
+
+            released.reserve(variations.size());
+            for (auto& [n, var] : variations) {
+                released.push_back(var);
+            }
+
+            variations.clear();
         }
-        variations.clear();
+
+        reapVariations(std::move(released));
     }
 
     bool deckUnloaded = false;
@@ -978,16 +991,20 @@ bool Deck::addVariation(const juce::String& name, const TrackVariation& v)
 
     Variation variation(reader, readAheadThread, v, sampleRate, blockSize, isPrepared);
 
+    std::vector<Variation> replaced;
+
     {
         const ScopedLock sl(variationsLock);
 
         auto it = variations.find(name);
         if (it != variations.end()) {
-            it->second.release();
+            replaced.push_back(it->second);
         }
 
         variations.insert_or_assign(name, variation);
     }
+
+    reapVariations(std::move(replaced));
 
     logger->debug("addVariation: loaded '" + name + "' offset=" + String(v.offsetSeconds) + "s gain=" + String(v.gainDb) + "dB");
     return true;
@@ -995,12 +1012,57 @@ bool Deck::addVariation(const juce::String& name, const TrackVariation& v)
 
 void Deck::removeVariation(const juce::String& name)
 {
-    const ScopedLock sl(variationsLock);
-    auto it = variations.find(name);
-    if (it == variations.end()) return;
+    std::vector<Variation> removed;
 
-    it->second.release();
-    variations.erase(it);
+    {
+        const ScopedLock sl(variationsLock);
+        auto it = variations.find(name);
+        if (it == variations.end()) return;
+
+        removed.push_back(it->second);
+        variations.erase(it);
+    }
+
+    reapVariations(std::move(removed));
+}
+
+void Deck::reapVariations(std::vector<Variation>&& doomed)
+{
+    if (doomed.empty()) {
+        return;
+    }
+
+    reaper.add(std::move(doomed));
+    readAheadThread.addTimeSliceClient(&reaper);
+}
+
+int Deck::Reaper::useTimeSlice()
+{
+    drain();
+    return -1;
+}
+
+void Deck::Reaper::add(std::vector<Variation>&& doomed)
+{
+    const ScopedLock sl(lock);
+
+    for (auto& v : doomed) {
+        pending.push_back(v);
+    }
+}
+
+void Deck::Reaper::drain()
+{
+    std::vector<Variation> doomed;
+
+    {
+        const ScopedLock sl(lock);
+        doomed.swap(pending);
+    }
+
+    for (auto& v : doomed) {
+        v.release();
+    }
 }
 
 bool Deck::hasVariation(const juce::String& name) const
