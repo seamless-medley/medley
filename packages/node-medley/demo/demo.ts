@@ -25,10 +25,10 @@ async function main() {
   let index = 0;
 
   const tracks = [
-    __dirname + '/bensound-sexy.mp3',
-    __dirname + '/bensound-clapandyell.mp3',
-    __dirname + '/bensound-dance.mp3',
-    __dirname + '/bensound-dubstep.mp3'
+    __dirname + '/../test/bensound-sexy.mp3',
+    __dirname + '/../test/bensound-clapandyell.mp3',
+    __dirname + '/../test/bensound-dance.mp3',
+    __dirname + '/../test/bensound-dubstep.mp3'
   ];
 
   medley.on('enqueueNext', (done) => {
