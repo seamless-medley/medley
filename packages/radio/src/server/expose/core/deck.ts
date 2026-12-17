@@ -152,9 +152,16 @@ export class ExposedDeck implements Exposable<Deck> {
     }
   }
 
+  // There is nothing to wait for, an unloaded deck is empty.
+  // Building the info asynchronously would let a slower, earlier update bring the unloaded track back
   #onDeckUnloaded: StationEvents['deckUnloaded'] = async (deckIndex: number) => {
     if (deckIndex === this.#deckIndex) {
-      this.#update(await this.getDeckInfo());
+      this.#update({
+        trackPlay: undefined,
+        active: false,
+        playing: false,
+        positions: this.#station.getDeckPositions(this.#deckIndex)
+      });
     }
   }
 
