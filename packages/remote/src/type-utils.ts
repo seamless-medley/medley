@@ -13,7 +13,7 @@ export type PickEvent<T> = {
 
 export type PickMethod<T> = Pick<T, SelectKeyByValue<WithoutEvents<T>, Function>>;
 
-export type PickProp<T> = ConditionalExcept<T, Function>;
+export type PickProp<T> = { [K in keyof T as T[K] extends Function ? never : K]: T[K] };
 
 export type EventEmitterOf<T, Events = PickEvent<T>> = keyof Events extends never ? {} : {
   on<E extends keyof Events>(event: E, listener: Events[E]): ThisType<T>;
