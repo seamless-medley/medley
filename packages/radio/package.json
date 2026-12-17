@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@commander-js/extra-typings": "^15.0.0",
-    "@discordjs/opus": "0.10.0",
+    "@discordjs/opus": "0.11.0",
     "@discordjs/rest": "2.6.0",
     "@node-rs/argon2": "^2.0.2",
     "@parcel/watcher": "^2.3.0",
