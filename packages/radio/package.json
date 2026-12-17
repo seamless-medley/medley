@@ -38,7 +38,7 @@
     "bufferutil": "^4.0.8",
     "cfonts": "^3.2.0",
     "commander": "^15.0.0",
-    "discord-api-types": "0.38.49",
+    "discord-api-types": "0.38.64",
     "discord.js": "^14.26.4",
     "express": "5.2.1",
     "express-session": "^1.19.0",
