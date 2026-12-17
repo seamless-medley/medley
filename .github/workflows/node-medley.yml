@@ -15,12 +15,12 @@ jobs:
             node_arch: x64
             build-arch: win32-x64
 
-          - runs-on: macos-14
+          - runs-on: macos-15
             node_version: 24.18.0
             node_arch: arm64
             build-arch: darwin-arm64
 
-          # macos-14 runner is arm64, use macos-13 instead
+          # macos-15 runner is arm64, use macos-15-intel for x64
           - runs-on: macos-15-intel
             node_version: 24.18.0
             node_arch: x64
