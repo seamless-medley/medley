@@ -19,12 +19,13 @@ const { Medley } = process.env.MEDLEY_DEV
  * @returns {Promise<import('./lyrics/types').LyricsSearchResult | undefined>}
  */
 async function searchLyrics(artist, title, provider) {
-  /** @type {import('./lyrics/types').LyricsSearcher} */
-  const instance = new ({
-    [mmSourceName]: MMSearcher
-  })[provider];
+  // /** @type {import('./lyrics/types').LyricsSearcher} */
+  // const instance = new ({
+  //   [mmSourceName]: MMSearcher
+  // })[provider];
 
-  return instance?.searchLyrics(artist, title).catch(() => undefined);
+  // return instance?.searchLyrics(artist, title).catch(() => undefined);
+  return undefined;
 }
 
 workerpool.worker({

@@ -12,7 +12,10 @@ const { Musixmatch } = require('./client');
  */
 const sourceName = 'musixmatch';
 
-/** @type {import("../../../playout").LyricSource} */
+/**
+ * @type {import("../../../playout").LyricSource}
+ * @deprecated
+ * */
 const source = {
   text: 'Musixmatch',
   href: 'https://www.musixmatch.com'
@@ -20,6 +23,7 @@ const source = {
 
 /**
  * @implements {LyricsSearcher}
+ * @deprecated
  */
 class Searcher {
   /**

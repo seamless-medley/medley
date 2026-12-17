@@ -27,6 +27,9 @@ const axios = require('axios').default;
  * @typedef {import("./types").LyricInfo<P>} LyricInfo
  */
 
+/**
+ * @deprecated This undocumented API now returns only decoy responses
+ */
 class Musixmatch {
   /** @type {AxiosInstance} */
   client;
