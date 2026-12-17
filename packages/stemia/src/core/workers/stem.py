@@ -80,62 +80,70 @@ def make_service_callback(job, loop: asyncio.AbstractEventLoop) -> Callable:
     return callback
 
 
+async def process_job(server: StemServer, loop: asyncio.AbstractEventLoop, job):
+    """Separates one job, and hands it off to the measure worker"""
+    if job.cancelled:
+        server.pending.pop(job.job_id, None)
+        log.info("job %s cancelled before separation", job.job_id)
+        job.cleanup_temp()
+        return
+
+    if job.transfer_mode:
+        if event := server.input_ready.get(job.job_id):
+            await event.wait()
+
+        if job.cancelled:
+            server.pending.pop(job.job_id, None)
+            log.info("job %s cancelled before separation", job.job_id)
+            job.cleanup_temp()
+            return
+
+    server.pending.pop(job.job_id, None)
+
+    log.info("separating job %s: %s", job.job_id, job.input_path)
+
+    try:
+        os.makedirs(job.output_dir, exist_ok=True)
+
+        if job.ws:
+            await server.send_command(job.ws, MsgType.JOB_PROGRESS, {"jobId": job.job_id, "stage": "separating"})
+
+        stem_path, orig, no_vocals, sr = await loop.run_in_executor(
+            None, demucs_separate, job.input_path, job.output_dir, job.track_id, make_service_callback(job, loop)
+        )
+
+        if job.cancelled:
+            log.info("job %s cancelled after separation", job.job_id)
+            job.cleanup_temp()
+            return
+
+        if job.ws:
+            await server.send_command(job.ws, MsgType.JOB_PROGRESS, {"jobId": job.job_id, "stage": "measuring"})
+
+        await server.measure_queue.put(MeasureTask(
+            job=job,
+            input_path=job.input_path,
+            stem_path=str(stem_path),
+            orig=orig,
+            no_vocals=no_vocals,
+            sr=sr,
+        ))
+
+    except Exception as e:
+        log.exception("job %s failed during separation", job.job_id)
+        if job.ws:
+            await server.send_command(job.ws, MsgType.JOB_ERROR, {"jobId": job.job_id, "trackId": job.track_id, "error": str(e)})
+        server.discard_job(job.job_id)
+        job.cleanup_temp()
+
+
 async def stem_worker(server: StemServer):
     """Runs demucs sequentially; hands off to measure worker when done."""
     loop = asyncio.get_event_loop()
     while True:
         job = await server.fetch_job()
 
-        if job.cancelled:
-            server.pending.pop(job.job_id, None)
-            log.info("job %s cancelled before separation", job.job_id)
-            job.cleanup_temp()
-            continue
-
-        if job.transfer_mode:
-            if event := server.input_ready.get(job.job_id):
-                await event.wait()
-
-            if job.cancelled:
-                server.pending.pop(job.job_id, None)
-                log.info("job %s cancelled before separation", job.job_id)
-                job.cleanup_temp()
-                continue
-
-        server.pending.pop(job.job_id, None)
-
-        log.info("separating job %s: %s", job.job_id, job.input_path)
-
         try:
-            os.makedirs(job.output_dir, exist_ok=True)
-
-            if job.ws:
-                await server.send_command(job.ws, MsgType.JOB_PROGRESS, {"jobId": job.job_id, "stage": "separating"})
-
-            stem_path, orig, no_vocals, sr = await loop.run_in_executor(
-                None, demucs_separate, job.input_path, job.output_dir, job.track_id, make_service_callback(job, loop)
-            )
-
-            if job.cancelled:
-                log.info("job %s cancelled after separation", job.job_id)
-                job.cleanup_temp()
-                continue
-
-            if job.ws:
-                await server.send_command(job.ws, MsgType.JOB_PROGRESS, {"jobId": job.job_id, "stage": "measuring"})
-
-            await server.measure_queue.put(MeasureTask(
-                job=job,
-                input_path=job.input_path,
-                stem_path=str(stem_path),
-                orig=orig,
-                no_vocals=no_vocals,
-                sr=sr,
-            ))
-
-        except Exception as e:
-            log.exception("job %s failed during separation", job.job_id)
-            if job.ws:
-                await server.send_command(job.ws, MsgType.JOB_ERROR, {"jobId": job.job_id, "trackId": job.track_id, "error": str(e)})
-            server.discard_job(job.job_id)
-            job.cleanup_temp()
+            await process_job(server, loop, job)
+        finally:
+            await server.end_job()

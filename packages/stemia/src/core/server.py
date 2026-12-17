@@ -40,6 +40,36 @@ class StemServer:
         # jobId → accumulated chunks for chunked uploads
         self.input_chunks: dict[str, list[bytes]] = {}
 
+        # Every connected client, they all get the status
+        self.clients: set[ServerProtocol] = set()
+
+        # Accepted jobs which are not yet taken by the separation worker
+        self.waiting: dict[str, Job] = {}
+
+        # The job held by the separation worker, until the separation is over
+        self.current: Job | None = None
+
+        self.last_status: dict | None = None
+
+    def status(self) -> dict:
+        return {
+            "running": 1 if self.current else 0,
+            "queued": sum(1 for job in self.waiting.values() if not job.cancelled),
+        }
+
+    async def broadcast_status(self) -> None:
+        """Tell all clients how busy the server is, only when it has changed"""
+        status = self.status()
+
+        if status == self.last_status:
+            return
+
+        self.last_status = status
+
+        await asyncio.gather(
+            *(self.send_command(ws, MsgType.STATUS_REPLY, status) for ws in list(self.clients))
+        )
+
     def discard_job(self, job_id: str) -> None:
         self.pending.pop(job_id, None)
         self.input_ready.pop(job_id, None)
@@ -65,6 +95,19 @@ class StemServer:
             pass
 
     async def fetch_job(self) -> Job:
+        job = await self._next_job()
+
+        self.waiting.pop(job.job_id, None)
+        self.current = job
+
+        await self.broadcast_status()
+        return job
+
+    async def end_job(self) -> None:
+        self.current = None
+        await self.broadcast_status()
+
+    async def _next_job(self) -> Job:
         while True:
             try:
                 return self.high_queue.get_nowait()
@@ -78,6 +121,7 @@ class StemServer:
 
     async def handle(self, ws: ServerProtocol):
         log.info("client connected: %s", ws.remote_address)
+        self.clients.add(ws)
         try:
             async for raw in ws:
                 if not isinstance(raw, bytes):
@@ -140,7 +184,12 @@ class StemServer:
                                 "device": DEVICE,
                             })
 
+                            await self.send_command(ws, MsgType.STATUS_REPLY, self.status())
+
                             log.info("hello from client %s (protocol=%s)", ws.remote_address, msg.get("protocol"))
+
+                        case MsgType.STATUS:
+                            await self.send_command(ws, MsgType.STATUS_REPLY, self.status())
 
                         case MsgType.JOB_SUBMIT:
                             job_id = msg["jobId"]
@@ -168,10 +217,12 @@ class StemServer:
                                 temp_dir=tmp,
                             )
                             self.pending[job_id] = job
+                            self.waiting[job_id] = job
 
                             await (self.high_queue if priority == "high" else self.normal_queue).put(job)
 
                             await self.send_command(ws, MsgType.JOB_ACCEPTED, {"jobId": job_id})
+                            await self.broadcast_status()
 
                             log.info("job %s accepted (priority=%s, transfer_mode=%s)", job_id, priority, transfer_mode)
 
@@ -184,6 +235,7 @@ class StemServer:
                                     event.set()
 
                                 log.info("job %s marked cancelled", job_id)
+                                await self.broadcast_status()
 
                         case _:
                             log.warning("unknown command msg_type: 0x%02x", frame.msg_type)
@@ -191,6 +243,8 @@ class StemServer:
         except websockets.ConnectionClosed:
             pass
         finally:
+            self.clients.discard(ws)
+
             for job in list(self.pending.values()):
                 if job.ws is ws:
                     job.cancelled = True
@@ -200,3 +254,4 @@ class StemServer:
                     log.info("job %s cancelled: client disconnected", job.job_id)
 
             log.info("client disconnected: %s", ws.remote_address)
+            await self.broadcast_status()

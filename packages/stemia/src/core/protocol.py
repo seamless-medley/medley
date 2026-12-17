@@ -16,6 +16,7 @@ OpCode bit flags:
 
 OpCode types — commands, client -> server  (0x00–0x3f), payload = UTF-8 JSON:
   0x00  hello        { protocol }
+  0x01  status       {}                                     ask for a status reply
   0x10  job:submit   { jobId, trackId, priority, inputPath?, outputDir?, inputName? }
   0x11  job:cancel   { jobId }
 
@@ -23,6 +24,7 @@ OpCode types — commands, client -> server  (0x00–0x3f), payload = UTF-8 JSON
 
 OpCode types — commands, server -> client  (0x40–0x7f), payload = UTF-8 JSON:
   0x40  hello        { server, protocol, version, device }   device = "gpu" | "cpu"
+  0x41  status       { running, queued }                     sent right after hello, on every change, and when asked
   0x50  job:accepted { jobId }
   0x51  job:progress { jobId, stage, progress }
   0x52  job:done     { jobId, trackId, result }
@@ -55,12 +57,14 @@ PROTOCOL_VERSION = 1
 class MsgType(IntEnum):
     # 0x00-0x0f: protocol intrinsics
     HELLO             = 0x00
+    STATUS            = 0x01
 
     # 0x10-: jobs
     JOB_SUBMIT        = 0x10
     JOB_CANCEL        = 0x11
 
     HELLO_REPLY       = FLAG_RESPONSE | 0x00
+    STATUS_REPLY      = FLAG_RESPONSE | 0x01
 
     JOB_ACCEPTED      = FLAG_RESPONSE | 0x10
     JOB_PROGRESS      = FLAG_RESPONSE | 0x11
