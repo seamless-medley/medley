@@ -30,7 +30,7 @@ OpCode types — commands, server -> client  (0x40–0x7f), payload = UTF-8 JSON
   0x51  job:progress { jobId, stage, progress }
   0x52  job:done     { jobId, trackId, result }
   0x53  job:error    { jobId, trackId, error, code? }        code = "busy" when the server takes no more jobs,
-                                                             "invalid" for a job it cannot take as it is
+                                                             "invalid" for a job it cannot take as it is, "too_large" for an input over the limit
 
   0x40–0x4f are reserved for protocol intrinsics, jobs start at 0x50.
 

@@ -27,6 +27,10 @@ DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 # but a client which sees the server as free may then queue behind another client.
 MAX_BACKLOG = 1
 
+# The most bytes a client may upload for one job
+MAX_INPUT_BYTES = int(os.environ.get("STEMIA_MAX_INPUT_MB", "200")) * 1024 * 1024
+
+
 # The format of an uploaded input, the file is saved as `input.<format>` so that the decoder can tell the format.
 # A client never names the file, only the format, and it can only be letters and digits.
 # Which formats can be read is up to the decoder, an unsupported one fails the job with its own error
@@ -50,6 +54,9 @@ class StemServer:
 
         # jobId -> accumulated chunks for chunked uploads
         self.input_chunks: dict[str, list[bytes]] = {}
+
+        # jobId -> bytes received so far, to stop an upload which grows beyond MAX_INPUT_BYTES
+        self.input_sizes: dict[str, int] = {}
 
         # Every connected client, they all get the status
         self.clients: set[ServerProtocol] = set()
@@ -106,6 +113,26 @@ class StemServer:
     def discard_job(self, job_id: str) -> None:
         self.pending.pop(job_id, None)
         self.input_ready.pop(job_id, None)
+        self.input_chunks.pop(job_id, None)
+        self.input_sizes.pop(job_id, None)
+
+    async def refuse_input(self, job: Job) -> None:
+        """Stop a job whose upload is larger than allowed, its worker wakes up and finds it cancelled"""
+        log.warning("job %s refused: input larger than %d bytes", job.job_id, MAX_INPUT_BYTES)
+
+        job.cancelled = True
+        self.input_chunks.pop(job.job_id, None)
+        self.input_sizes.pop(job.job_id, None)
+
+        if event := self.input_ready.get(job.job_id):
+            event.set()
+
+        await self.send_command(job.ws, MsgType.JOB_ERROR, {
+            "jobId": job.job_id,
+            "trackId": job.track_id,
+            "error": "Input is too large",
+            "code": "too_large",
+        })
 
     async def send_command(self, ws: ServerProtocol, msg_type: MsgType, data: dict):
         try:
@@ -175,9 +202,17 @@ class StemServer:
                 if frame.msg_type & FLAG_BLOB:
                     match frame.msg_type:
                         case MsgType.FILE_INPUT_CHUNK:
-                            if frame.job_id not in self.input_chunks:
-                                self.input_chunks[frame.job_id] = []
-                            self.input_chunks[frame.job_id].append(frame.payload)
+                            # Only a job of this client which waits for its input may upload
+                            if (job := self.pending.get(frame.job_id)) is None or job.ws is not ws or job.cancelled:
+                                continue
+
+                            self.input_chunks.setdefault(frame.job_id, []).append(frame.payload)
+
+                            received = self.input_sizes.get(frame.job_id, 0) + len(frame.payload)
+                            self.input_sizes[frame.job_id] = received
+
+                            if received > MAX_INPUT_BYTES:
+                                await self.refuse_input(job)
 
                         case MsgType.FILE_INPUT_END:
                             chunks = self.input_chunks.pop(frame.job_id, [])
@@ -185,9 +220,14 @@ class StemServer:
                             if frame.payload:
                                 chunks.append(frame.payload)
 
+                            self.input_sizes.pop(frame.job_id, None)
 
-                            if (job := self.pending.get(frame.job_id)):
+                            if (job := self.pending.get(frame.job_id)) and job.ws is ws and not job.cancelled:
                                 data = b"".join(chunks)
+
+                                if len(data) > MAX_INPUT_BYTES:
+                                    await self.refuse_input(job)
+                                    continue
 
                                 Path(job.input_path).write_bytes(data)
                                 event = self.input_ready.get(frame.job_id)
