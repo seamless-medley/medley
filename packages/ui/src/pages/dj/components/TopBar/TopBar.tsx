@@ -102,7 +102,7 @@ const TransportControl: React.FC = () => {
   const iconStroke = 1.2;
 
   return (
-    <ActionIcon.Group style={{ group: { borderRadius: 0 } }} bg='dark.8'>
+    <ActionIcon.Group styles={{ group: { borderRadius: 0 } }} bg='dark.8'>
       <ActionIcon
         aria-label="Play"
         disabled={playState === 'playing'}
