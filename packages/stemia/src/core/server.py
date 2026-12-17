@@ -3,12 +3,15 @@ import logging
 import os
 import re
 import tempfile
+import weakref
+from http import HTTPStatus
 from pathlib import Path
 
 import torch
 import websockets
 from websockets.server import ServerProtocol
 
+from auth import TokenStore, bearer_of
 from core.protocol import MsgType, FLAG_BLOB, FLAG_RESPONSE, PROTOCOL_VERSION, encode_frame, encode_command, decode_frame, decode_command
 from core.models import Job, MeasureTask
 
@@ -26,6 +29,9 @@ DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 # Raising it hides the upload time of the next track behind the current job,
 # but a client which sees the server as free may then queue behind another client.
 MAX_BACKLOG = 1
+
+# Without any token, the server takes nobody, unless this says so. It is for a trusted, private network
+ALLOW_ANONYMOUS = os.environ.get("STEMIA_ALLOW_ANONYMOUS", "").strip().lower() in ("1", "true", "yes")
 
 # The most bytes a client may upload for one job
 MAX_INPUT_BYTES = int(os.environ.get("STEMIA_MAX_INPUT_MB", "200")) * 1024 * 1024
@@ -68,6 +74,12 @@ class StemServer:
         self.current: Job | None = None
 
         self.last_status: dict | None = None
+
+        self.tokens = TokenStore()
+        self.allow_anonymous = ALLOW_ANONYMOUS
+
+        # The name of the token which each connected client came with, none while the server is open
+        self.client_names: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
     def status(self) -> dict:
         return {
@@ -179,8 +191,37 @@ class StemServer:
                 pass
             await asyncio.sleep(0.05)
 
+    def authenticate(self, connection, request):
+        """
+        Runs when a client asks to upgrade, before any frame is read or any byte is accepted.
+        Returns a response to refuse the client, or None to let it in
+        """
+        try:
+            has_tokens, name = self.tokens.check(bearer_of(request.headers.get("Authorization")))
+        except Exception:
+            # Not able to tell who is who, so nobody comes in
+            log.exception("the tokens could not be read, refusing %s", connection.remote_address)
+            return connection.respond(HTTPStatus.INTERNAL_SERVER_ERROR, "The tokens could not be read\n")
+
+        if not has_tokens and self.allow_anonymous:
+            return None
+
+        if name is None:
+            if has_tokens:
+                log.warning("unauthorized: %s", connection.remote_address)
+            else:
+                log.warning("refused %s: there is no token, and anonymous access is not allowed", connection.remote_address)
+
+            response = connection.respond(HTTPStatus.UNAUTHORIZED, "Unauthorized\n")
+            response.headers["WWW-Authenticate"] = "Bearer"
+            return response
+
+        self.client_names[connection] = name
+        return None
+
     async def handle(self, ws: ServerProtocol):
-        log.info("client connected: %s", ws.remote_address)
+        name = self.client_names.get(ws)
+        log.info("client connected: %s%s", ws.remote_address, f" ({name})" if name else "")
         self.clients.add(ws)
         try:
             async for raw in ws:
@@ -346,5 +387,5 @@ class StemServer:
 
                     log.info("job %s cancelled: client disconnected", job.job_id)
 
-            log.info("client disconnected: %s", ws.remote_address)
+            log.info("client disconnected: %s%s", ws.remote_address, f" ({name})" if name else "")
             await self.broadcast_status()
