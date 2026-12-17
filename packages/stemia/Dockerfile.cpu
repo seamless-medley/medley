@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pyt
 # demucs + remaining deps
 RUN pip install --no-cache-dir \
     "demucs @ git+https://github.com/seamless-medley/demucs@fix/numpy-dep" \
-    numpy>=2.0 \
+    "numpy>=2.0" \
     scipy \
     av \
     "websockets>=14" \

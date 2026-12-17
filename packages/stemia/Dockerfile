@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir --break-system-packages torch torchaudio --index-
 # demucs + remaining deps
 RUN pip install --no-cache-dir --break-system-packages \
     "demucs @ git+https://github.com/seamless-medley/demucs@fix/numpy-dep" \
-    numpy>=2.0 \
+    "numpy>=2.0" \
     scipy \
     av \
     "websockets>=14" \
