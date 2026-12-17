@@ -36,6 +36,8 @@ export class ExposedDeck implements Exposable<Deck> {
     cuePoint: 0,
     transitionStart: 0,
     transitionEnd: 0,
+    stem: undefined,
+    stemProgress: undefined,
     trackPlay: (() => undefined) as any // A fake getter, just to force register this virtual object
   };
 
@@ -51,6 +53,7 @@ export class ExposedDeck implements Exposable<Deck> {
     this.#station.on('deckUnloaded', this.#onDeckUnloaded);
     this.#station.on('deckStarted', this.#onDeckStarted);
     this.#station.on('deckActive', this.#onDeckActive);
+    this.#station.on('stemStatusUpdate', this.#onStemStatusUpdate);
 
     this.getDeckInfo().then(info => this.#update(info));
 
@@ -64,6 +67,7 @@ export class ExposedDeck implements Exposable<Deck> {
     this.#station.off('deckUnloaded', this.#onDeckUnloaded);
     this.#station.off('deckStarted', this.#onDeckStarted);
     this.#station.off('deckActive', this.#onDeckActive);
+    this.#station.off('stemStatusUpdate', this.#onStemStatusUpdate);
   }
 
   #station: Station;
@@ -90,6 +94,14 @@ export class ExposedDeck implements Exposable<Deck> {
 
   get trackPlay() {
     return this.#deck.trackPlay;
+  }
+
+  get stem() {
+    return this.#deck.stem;
+  }
+
+  get stemProgress() {
+    return this.#deck.stemProgress;
   }
 
   get duration() {
@@ -130,6 +142,12 @@ export class ExposedDeck implements Exposable<Deck> {
     this.#deck.active = active;
     this.#deck.playing = playing;
     this.#deck.trackPlay = trackPlay;
+    this.#deck.stem = trackPlay ? this.#station.getStemStatus({ id: trackPlay.track.id }) : undefined;
+
+    const sameTrack = trackPlay !== undefined && trackPlay.track.id === this.#deck.trackPlay?.track.id;
+    if (!sameTrack || this.#deck.stem !== 'processing') {
+      this.#deck.stemProgress = undefined;
+    }
 
     this.#updatePositions(positions);
   }
@@ -144,6 +162,24 @@ export class ExposedDeck implements Exposable<Deck> {
     this.#deck.cuePoint = positions.cuePoint;
     this.#deck.transitionStart = positions.transitionStart;
     this.#deck.transitionEnd = positions.transitionEnd;
+  }
+
+  #onStemStatusUpdate: StationEvents['stemStatusUpdate'] = ({ id }, status, progress) => {
+    if (id !== this.#deck.trackPlay?.track.id) {
+      return;
+    }
+
+    if (status !== this.#deck.stem) {
+      this.#deck.stem = status;
+    }
+
+    if (status === 'processing') {
+      const percent = progress !== undefined ? Math.round(progress) : undefined;
+
+      if (percent !== this.#deck.stemProgress) {
+        this.#deck.stemProgress = percent;
+      }
+    }
   }
 
   #onDeckLoaded: StationEvents['deckLoaded'] = async (deckIndex: number) => {

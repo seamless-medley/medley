@@ -41,6 +41,9 @@ export class ExposedStation extends MixinEventEmitterOf<RemoteStation>() impleme
 
   #historyCount: number = 0;
 
+
+  #stemAvailable: boolean = false;
+
   constructor(station: Station) {
     super();
     this.$Exposing = station;
@@ -51,7 +54,9 @@ export class ExposedStation extends MixinEventEmitterOf<RemoteStation>() impleme
     this.currentCrate = station.currentCrate?.id;
     this.#requestsCount = station.requestsCount;
     this.#historyCount = station.historyCount;
+    this.#stemAvailable = station.stemAvailable;
 
+    this.#station.on('stemAvailableChange', this.#onStemAvailableChange);
     this.#station.on('deckLoaded', this.#onDeckLoaded);
     this.#station.on('deckUnloaded', this.#onDeckUnloaded);
     this.#station.on('deckStarted', this.#onDeckStarted);
@@ -66,6 +71,7 @@ export class ExposedStation extends MixinEventEmitterOf<RemoteStation>() impleme
   }
 
   dispose() {
+    this.#station.off('stemAvailableChange', this.#onStemAvailableChange);
     this.#station.off('deckLoaded', this.#onDeckLoaded);
     this.#station.off('deckUnloaded', this.#onDeckUnloaded);
     this.#station.off('deckStarted', this.#onDeckStarted);
@@ -81,6 +87,11 @@ export class ExposedStation extends MixinEventEmitterOf<RemoteStation>() impleme
 
   get #station() {
     return this.$Exposing;
+  }
+
+  #onStemAvailableChange: StationEvents['stemAvailableChange'] = (available) => {
+    // setter
+    this.stemAvailable = available;
   }
 
   #onDeckLoaded: StationEvents['deckLoaded'] = async (deckIndex: number) => {
@@ -244,6 +255,35 @@ export class ExposedStation extends MixinEventEmitterOf<RemoteStation>() impleme
   @PureExpose
   private set currentProfile(value) {
     this.#currentProfileId = value;
+  }
+
+  get stemConfigured() {
+    return this.#station.stemConfigured;
+  }
+
+  get stemAvailable() {
+    return this.#stemAvailable;
+  }
+
+  @PureExpose
+  private set stemAvailable(value) {
+    this.#stemAvailable = value;
+  }
+
+  get stemEnabled() {
+    return this.#station.stemEnabled;
+  }
+
+  set stemEnabled(value) {
+    this.#station.stemEnabled = value;
+  }
+
+  get stemMix() {
+    return this.#station.stemMix;
+  }
+
+  set stemMix(value) {
+    this.#station.stemMix = value;
   }
 
   async start() {
