@@ -160,13 +160,14 @@ const PlaybackInfo = () => {
         </AnimatePresence>
       </Box>
 
-      <Flex className={classes.info} direction='column'>
+      <Flex className={classes.info}>
         <TransitionText size='1.2em' fw={700} autoscroll>
           {name ?? 'No station'}
         </TransitionText>
 
-        <Flex direction='column' justify='space-evenly'>
+        <Flex className={classes.song}>
           <TransitionText
+            className={classes.text}
             size="1em"
             fw={500}
             transition={{ delay: 0.4 }}
@@ -176,6 +177,7 @@ const PlaybackInfo = () => {
           </TransitionText>
 
           <TransitionText
+            className={classes.text}
             size="1em"
             transition={{ delay: 0.5 }}
             autoscroll
