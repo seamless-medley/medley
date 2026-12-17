@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -26,6 +27,11 @@ DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 # but a client which sees the server as free may then queue behind another client.
 MAX_BACKLOG = 1
 
+# The format of an uploaded input, the file is saved as `input.<format>` so that the decoder can tell the format.
+# A client never names the file, only the format, and it can only be letters and digits.
+# Which formats can be read is up to the decoder, an unsupported one fails the job with its own error
+INPUT_FORMAT = re.compile(r"[a-z0-9]{1,16}")
+
 
 class StemServer:
     def __init__(self):
@@ -36,13 +42,13 @@ class StemServer:
         # Measurement queue
         self.measure_queue: asyncio.Queue[MeasureTask] = asyncio.Queue()
 
-        # jobId → Job for cancellation / binary frame routing
+        # jobId -> Job for cancellation / binary frame routing
         self.pending: dict[str, Job] = {}
 
-        # jobId → asyncio.Event, set when file:input binary frame arrives
+        # jobId -> asyncio.Event, set when file:input binary frame arrives
         self.input_ready: dict[str, asyncio.Event] = {}
 
-        # jobId → accumulated chunks for chunked uploads
+        # jobId -> accumulated chunks for chunked uploads
         self.input_chunks: dict[str, list[bytes]] = {}
 
         # Every connected client, they all get the status
@@ -180,7 +186,7 @@ class StemServer:
                                 chunks.append(frame.payload)
 
 
-                            if (job := self.pending.get(frame.job_id)) and job.temp_dir:
+                            if (job := self.pending.get(frame.job_id)):
                                 data = b"".join(chunks)
 
                                 Path(job.input_path).write_bytes(data)
@@ -232,28 +238,36 @@ class StemServer:
                                 log.info("job %s refused: busy", job_id)
                                 continue
 
-                            priority = msg.get("priority", "normal")
-                            transfer_mode = "inputName" in msg and "inputPath" not in msg
+                            track_id = msg.get("trackId")
+                            input_format = msg.get("format")
 
-                            if transfer_mode:
-                                tmp = tempfile.mkdtemp(prefix="stemia_")
-                                input_path = os.path.join(tmp, msg["inputName"])
-                                output_dir = tmp
-                                self.input_ready[job_id] = asyncio.Event()
-                            else:
-                                tmp = None
-                                input_path = msg["inputPath"]
-                                output_dir = msg["outputDir"]
+                            # The server never reads or writes a path of its own client's choosing:
+                            # the input is uploaded and saved under a name made here, from a known format.
+                            # The trackId is only echoed back, it may hold any character, base64 has a slash
+                            if not isinstance(track_id, str) or not isinstance(input_format, str) or not INPUT_FORMAT.fullmatch(input_format):
+                                await self.send_command(ws, MsgType.JOB_ERROR, {
+                                    "jobId": job_id,
+                                    "trackId": track_id if isinstance(track_id, str) else "",
+                                    "error": "A job needs a trackId and a format, letters and digits only, the input is uploaded",
+                                    "code": "invalid",
+                                })
+
+                                log.warning("job %s refused: invalid trackId or format %r", job_id, input_format)
+                                continue
+
+                            priority = msg.get("priority", "normal")
+
+                            tmp = tempfile.mkdtemp(prefix="stemia_")
+                            self.input_ready[job_id] = asyncio.Event()
 
                             job = Job(
                                 job_id=job_id,
-                                track_id=msg["trackId"],
-                                input_path=input_path,
-                                output_dir=output_dir,
+                                track_id=track_id,
+                                input_path=os.path.join(tmp, f"input.{input_format}"),
+                                output_dir=tmp,
+                                temp_dir=tmp,
                                 ws=ws,
                                 priority=priority,
-                                transfer_mode=transfer_mode,
-                                temp_dir=tmp,
                             )
                             self.pending[job_id] = job
                             self.waiting[job_id] = job
@@ -263,7 +277,7 @@ class StemServer:
                             await self.send_command(ws, MsgType.JOB_ACCEPTED, {"jobId": job_id})
                             await self.broadcast_status()
 
-                            log.info("job %s accepted (priority=%s, transfer_mode=%s)", job_id, priority, transfer_mode)
+                            log.info("job %s accepted (priority=%s)", job_id, priority)
 
                         case MsgType.JOB_CANCEL:
                             job_id = msg["jobId"]

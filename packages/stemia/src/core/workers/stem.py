@@ -96,15 +96,15 @@ async def process_job(server: StemServer, loop: asyncio.AbstractEventLoop, job):
         job.cleanup_temp()
         return
 
-    if job.transfer_mode:
-        if event := server.input_ready.get(job.job_id):
-            await event.wait()
+    # The input is uploaded, wait for it
+    if event := server.input_ready.get(job.job_id):
+        await event.wait()
 
-        if job.cancelled:
-            server.pending.pop(job.job_id, None)
-            log.info("job %s cancelled before separation", job.job_id)
-            job.cleanup_temp()
-            return
+    if job.cancelled:
+        server.pending.pop(job.job_id, None)
+        log.info("job %s cancelled before separation", job.job_id)
+        job.cleanup_temp()
+        return
 
     server.pending.pop(job.job_id, None)
 
@@ -117,7 +117,8 @@ async def process_job(server: StemServer, loop: asyncio.AbstractEventLoop, job):
             await server.send_command(job.ws, MsgType.JOB_PROGRESS, {"jobId": job.job_id, "stage": "separating"})
 
         stem_path, orig, no_vocals, sr = await loop.run_in_executor(
-            None, demucs_separate, job.input_path, job.output_dir, job.track_id, make_service_callback(job, loop)
+            # The client's trackId is not a directory name, it may hold a slash
+            None, demucs_separate, job.input_path, job.output_dir, "stem", make_service_callback(job, loop)
         )
 
         if job.cancelled:
