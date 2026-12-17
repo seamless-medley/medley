@@ -40,6 +40,19 @@ export const formatSpotifyField = (field: MetadataFields, text: string, id: stri
   return spotifySearchLink(text, `${spotifyField}s`);
 }
 
+/**
+ * Segments of the path of a Spotify link, without the language prefix, for example `/intl-th/track/<id>` gives `['track', '<id>']`
+ */
+const spotifyPathSegments = (url: URL | string) => {
+  const segments = (typeof url === 'string' ? new URL(url) : url).pathname.substring(1).split('/');
+
+  if (/^intl-[a-z0-9-]+$/i.test(segments[0] ?? '')) {
+    segments.shift();
+  }
+
+  return segments;
+}
+
 export const extractSpotifyUrl = (s: string, limit?: number) => {
   const c = chain(s.match(/(https:\/\/open.spotify.com\/[^\s]+)/ig))
     .map((h) => {
@@ -47,8 +60,9 @@ export const extractSpotifyUrl = (s: string, limit?: number) => {
       u.search = '';
       return u;
     })
-    .uniqBy(u => u.href)
-    .map(url => ({ url, paths: url.pathname.substring(1).split('/') as [type: string, id: string] }))
+    .map(url => ({ url, paths: spotifyPathSegments(url) as [type: string, id: string] }))
+    // The same item with and without a language prefix is one item
+    .uniqBy(({ paths: [type, id] }) => `${type}/${id}`)
     .filter(({ paths: [type, id] }) => Boolean(type) && Boolean(id) && ['track', 'artist'].includes(type));
 
   return ((limit ?? 0) > 0 ? c.take(limit) : c).value();
@@ -138,10 +152,13 @@ async function internal_fetchSpotifyInfo(url: string, expectedType?: SpotifyInfo
       .filter((s): s is string => typeof s === 'string' && s.length > 0);
   }
 
-  const type = ((t) => {
+  // The link tells what the item is, `og:type` is not reliable, an artist page may come as a plain `website`
+  const pathType = spotifyPathSegments(url)[0] as SpotifyInfo['type'];
+
+  const type = ['track', 'artist', 'album', 'playlist', 'user'].includes(pathType) ? pathType : ((t) => {
     switch (t) {
       case 'profile':
-        return url.includes('artist') ? 'artist' : 'user';
+        return 'user';
       case 'music.song':
         return 'track';
       case 'music.album':
