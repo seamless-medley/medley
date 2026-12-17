@@ -1,0 +1,16 @@
+.knob {
+  /* Fits the container when no size is given, the aspect ratio comes from the viewBox */
+  width: var(--knob-size, 100%);
+  height: var(--knob-size, auto);
+  display: block;
+  align-self: center;
+  place-self: center;
+  user-select: none;
+  touch-action: none;
+}
+
+.shadow {
+  opacity: 0.5;
+  filter: blur(1px);
+  mix-blend-mode: luminosity;
+}

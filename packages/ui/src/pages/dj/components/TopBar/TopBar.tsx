@@ -1,12 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActionIcon, Badge, Box, Button, Flex, Group, rem, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Badge, Box, Button, Flex, Group, rem, Stack, Text, Tooltip } from "@mantine/core";
 import { IconPlayerPause, IconPlayerPlay, IconPlayerTrackNext } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useContextMenu } from "mantine-contextmenu";
-import { debounce, noop } from "lodash";
+import { debounce, noop, throttle } from "lodash";
 import type { CrateSource, SequenceChances, SequenceLimit, TrackCollection } from "@seamless-medley/remote";
 import { theme } from "@ui/theme";
 import { AutoScroller } from "@ui/components/AutoScroller";
+import { Knob } from "@ui/components/Knob";
+import { ToggleButton } from "@ui/components/ToggleButton";
 import { LyricsBar } from "@ui/components/LyricsBar";
 import { useRemotableProp } from "@ui/hooks/remotable";
 import { usePlayingStationId } from "@ui/hooks/useClient";
@@ -488,6 +490,85 @@ const CratePanel: React.FC = () => {
   );
 }
 
+const StemPanel: React.FC = () => {
+  const { stationId } = useContext(TopBarContext);
+  const { station } = useStation(stationId);
+  const configured = useRemotableProp(station, 'stemConfigured', false);
+  const available = useRemotableProp(station, 'stemAvailable', false);
+  const enabled = useRemotableProp(station, 'stemEnabled', false);
+  const mix = useRemotableProp(station, 'stemMix', 1);
+
+  // Local value while dragging, so the slider does not jump back before the server echoes the change
+  const [dragging, setDragging] = useState<number>();
+
+  const sendMix = useMemo(
+    () => throttle((percent: number) => station?.stemMix(percent / 100), 50),
+    [station]
+  );
+
+  useEffect(() => () => sendMix.cancel(), [sendMix]);
+
+  // Mix is in percent here: 0 = original only, 100 = stem only
+  const percent = dragging ?? Math.round(mix * 100);
+  const vocal = 100 - percent;
+
+  const toMix = (unitVocal: number) => 100 - Math.round(unitVocal * 100);
+
+  const tooltipText = !configured
+    ? 'The stem service is not configured'
+    : available
+      ? 'Connected to the stem service'
+      : 'Cannot reach the stem service';
+
+  return (
+    <Panel className={classes.stem} w={240} header="Stem" borders={{ right: true, bottom: true }}>
+      <Group justify="space-between" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap" style={{ opacity: configured ? 1 : 0.5 }}>
+          <ToggleButton
+            size={24}
+            color="var(--mantine-color-green-5)"
+            active={enabled}
+            // Being disconnected is fine, the stems which are already made are still used
+            onClick={configured ? () => station?.stemEnabled(!enabled) : undefined}
+          />
+          <Text size="xs">Stem {enabled ? 'On' : 'Off'}</Text>
+        </Group>
+
+        <Tooltip
+          label={tooltipText}
+          withArrow
+        >
+          <Text size="sm" c={!configured ? 'gray' : available ? 'green' : 'red'}>
+            {!configured ? 'N/A' : available ? 'OK' : 'Down'}
+          </Text>
+        </Tooltip>
+      </Group>
+
+      <Stack align="center" gap={0} justify="space-between">
+        <Text size="xl" c="dimmed">Vocal</Text>
+        <Box w='45%'>
+          <Knob
+            value={vocal / 100}
+            initialValue={1}
+            color="var(--mantine-color-green-5)"
+            onChange={(v) => {
+              const mix = toMix(v);
+              setDragging(mix);
+              sendMix(mix);
+            }}
+            onChangeEnd={(v) => {
+              sendMix(toMix(v));
+              sendMix.flush();
+              setDragging(undefined);
+            }}
+          />
+        </Box>
+        <Text size="sm" mt={4}>{vocal}%</Text>
+      </Stack>
+    </Panel>
+  );
+}
+
 const ProfileAndCrate: React.FC = () => {
   const store = useMemo<SelectionStore>(() => {
     const listeners = new Set<(id: string | undefined) => void>();
@@ -521,6 +602,7 @@ export const TopBar: React.FC<StationIdProps> = React.memo((props) => {
           </Panel>
         </Flex>
         <ProfileAndCrate />
+        <StemPanel />
         <Box className={classes.fill} />
       </Flex>
     </TopBarContext.Provider>

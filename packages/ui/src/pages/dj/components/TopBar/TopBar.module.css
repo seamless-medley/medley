@@ -111,3 +111,53 @@
 .sequence-chances {
     color: var(--mantine-color-blue-8);
 }
+
+.stem {
+    padding: 8px 12px;
+    gap: var(--mantine-spacing-sm);
+    font-size: 0.75rem;
+}
+
+/* The dot variant is transparent, drop its border to sit quietly in the header */
+.stem-status {
+    border: none;
+    padding: 0;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+/* Label, knob and value, stacked and centered */
+.stem-well {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 200ms ease;
+}
+
+/* The mix has no effect while it is off */
+.stem-well[data-off] {
+    opacity: 0.45;
+}
+
+.stem-label {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+}
+
+.stem-knob {
+    width: 56px;
+}
+
+.stem-value {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 4ch;
+    text-align: center;
+}

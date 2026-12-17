@@ -20,6 +20,10 @@ class StubbingStation {
   currentCrate = undefined as any;
   requestsCount = undefined as any;
   historyCount = undefined as any;
+  stemConfigured = undefined as any;
+  stemAvailable = undefined as any;
+  stemEnabled = undefined as any;
+  stemMix = undefined as any;
 
   profiles = undefined as any;
 
