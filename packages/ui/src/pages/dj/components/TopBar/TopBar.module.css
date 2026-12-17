@@ -1,13 +1,13 @@
 .topbar-wrapper {
     --fill-color: hsl(from var(--panel-color) h s calc(l - 2));
     --fill-background: linear-gradient(to right, var(--fill-color), var(--panel-color));
-    height: 100%;
+    height: var(--dj-topbar-height);
     border-bottom: 1px solid var(--mantine-color-dark-6);
 }
 
 .topbar {
     flex-direction: column;
-    height: var(--dj-topbar-height);
+    height: 100%;
     background: var(--mantine-color-body) padding-box;
     border-bottom: 1px solid var(--mantine-color-dark-6);
 
@@ -58,6 +58,7 @@
 
 .playback {
     width: 450px;
+    height: 150px;
 
     .track {
         flex-direction: column;

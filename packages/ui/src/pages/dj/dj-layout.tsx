@@ -89,7 +89,7 @@ const Layout = () => {
         minSize={200}
         flexSize={0.9}
       >
-          <Box style={{ position: 'sticky', top: 'var(--navbar-height)', height: 200, zIndex: 10 }} >
+          <Box className={classes.topbox}>
             <TopBar stationId={params.station || ''} />
           </Box>
 

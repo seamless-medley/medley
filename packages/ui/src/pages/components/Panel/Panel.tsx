@@ -40,7 +40,12 @@ export const Panel: React.FC<PanelProps> = ({ className, children, direction = '
           {caption}
         </Box>
       }
-      <Flex className={clsx(classes.content, className)} direction={direction} {...props} w={(innerWidth ?? w)?.toString()?.replace('%', 'cqw')} h={innerHeight ?? h}>
+      <Flex
+        className={clsx(classes.content, className)}
+        direction={direction} {...props}
+        w={(innerWidth ?? w)?.toString()?.replace('%', 'cqw')}
+        h={innerHeight ?? h}
+      >
         {children}
       </Flex>
     </Flex>

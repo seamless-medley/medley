@@ -1,3 +1,10 @@
+.topbox {
+    position: sticky;
+    top: var(--navbar-height);
+    height: var(--dj-topbar-height);
+    z-index: 10;
+}
+
 .left-panel {
     position: sticky;
     top: var(--navbar-height);

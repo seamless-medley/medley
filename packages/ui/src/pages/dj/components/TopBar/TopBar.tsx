@@ -98,7 +98,7 @@ const TransportControl: React.FC = () => {
     [station]
   );
 
-  const iconSize = rem(22);
+  const iconSize = 24;
   const iconStroke = 1.2;
 
   return (
@@ -151,7 +151,7 @@ const TrackPanel: React.FC = () => {
   )
 
   return (
-    <Panel className={classes.playback} direction={'row'} header="Playing" borders={{ right: true, bottom: true }}>
+    <Panel className={classes.playback} direction={'row'} header="Playing" borders={{ right: true, bottom: true }} innerHeight='100%'>
       <PlayDeck
         stationId={stationId}
         index={activeDeck}
@@ -511,7 +511,7 @@ export const TopBar: React.FC<StationIdProps> = React.memo((props) => {
   return (
     <TopBarContext.Provider value={props}>
       <Flex className={classes.topbarWrapper}>
-        <Flex className={classes.topbar} w={450 + 240}>
+        <Flex className={classes.topbar}>
           <Flex className={classes.main}>
             <StationPanel />
             <TrackPanel />
