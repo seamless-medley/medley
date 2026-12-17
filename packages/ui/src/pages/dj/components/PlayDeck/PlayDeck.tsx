@@ -15,7 +15,6 @@ import { AutoScroller } from "@ui/components/AutoScroller";
 import { TransitionText } from "@ui/components/TransitionText";
 
 import fallbackImage from '@ui/fallback-image.svg?inline';
-
 import classes from './PlayDeck.module.css';
 import { DJConsoleRoute } from "../../DJConsolePage/route";
 import { CollectionRoute } from "../../CollectionPage/route";
@@ -153,13 +152,13 @@ export const PlayDeck: React.FC<PlayDeckProps> = React.memo(({ stationId, index,
 
   return (
     <Flex className={classes.playdeck}>
-      <Box component={motion.div} className={classes.coverBox}>
+      <Flex component={motion.div} className={classes.coverBox}>
         <AnimatePresence mode='wait'>
           {hasCover &&
-            <Image component={motion.img}
+            <Image
+              component={motion.img}
               key={trackPlay?.uuid ?? 'cover'}
-              h='100%'
-              fit='cover'
+              className={classes.coverImage}
               src={cover}
               fallbackSrc={fallbackImage}
               {...animatePresenceProps}
@@ -182,7 +181,7 @@ export const PlayDeck: React.FC<PlayDeckProps> = React.memo(({ stationId, index,
             </motion.div>
           }
         </AnimatePresence>
-      </Box>
+      </Flex>
       <Flex className={classes.infoBox}>
         <Flex className={classes.info}>
           <Flex gap={0} className={classes.infoTags}>
@@ -252,17 +251,17 @@ export const PlayDeck: React.FC<PlayDeckProps> = React.memo(({ stationId, index,
         </Flex>
 
         <Flex className={classes.controlBox}>
-            <Flex className={classes.control}>
-              {controlComponent}
-            </Flex>
-            <Flex className={classes.playheadBox}>
-              <PlayHeadText
-                stationId={stationId}
-                deckIndex={index}
-                c="indigo.3"
-                size="0.85rem"
-              />
-            </Flex>
+          <Flex className={classes.control}>
+            {controlComponent}
+          </Flex>
+          <Flex className={classes.playheadBox}>
+            <PlayHeadText
+              stationId={stationId}
+              deckIndex={index}
+              c="indigo.3"
+              size="0.85rem"
+            />
+          </Flex>
         </Flex>
       </Flex>
     </Flex>
