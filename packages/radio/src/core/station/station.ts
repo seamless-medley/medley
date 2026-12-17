@@ -38,6 +38,12 @@ import { SearchQueryField } from "../library/search";
 import { CrateProfile } from "../crate/profile";
 import { MetadataHelper } from '../metadata';
 import { type GuildMember } from 'discord.js';
+import type { StemPool } from '../stems/pool';
+import type { JobPriority } from '../stems/protocol';
+import type { StemStatus, StemTrack, StemVariation } from '../stems/types';
+
+/** Insertions, such as intros and sweepers, are short voiced clips, a stem is of no use for them */
+const isStemmable = (track: StationTrack) => track.extra?.kind !== TrackKind.Insertion;
 
 export enum PlayState {
   Idle = 'idle',
@@ -59,6 +65,8 @@ export type StationOptions = {
 
   // BoomBox
   musicDb: MusicDb;
+
+  stemPool?: StemPool;
 
   /**
    * Number of maximum track history
@@ -148,6 +156,10 @@ export type StationEvents = {
   libraryChanged: () => void;
   //
   audienceChanged: () => void;
+  //
+  stemAvailableChange: (available: boolean) => void;
+  //
+  stemStatusUpdate: (track: StemTrack, status: StemStatus | undefined, progress?: number) => void;
 }
 
 type BoomBoxEventsForStation = BoomBoxEvents<StationProfile>;
@@ -170,6 +182,12 @@ export class Station extends TypedEmitter<StationEvents> {
   readonly #boombox: BoomBox<Requester, StationProfile>;
 
   readonly #musicDb: MusicDb;
+
+  readonly #stemPool?: StemPool;
+
+  #stemEnabled = false;
+
+  #stemMix = 1;
 
   readonly #library: MusicLibrary<Station>;
 
@@ -234,6 +252,13 @@ export class Station extends TypedEmitter<StationEvents> {
     }
 
     this.#musicDb = options.musicDb;
+
+    this.#stemPool = options.stemPool;
+    this.#stemPool?.protect(() => this.#trackPathsInUse());
+    this.#stemPool?.on('ready', this.#handleStemReady);
+    this.#stemPool?.on('statusUpdate', this.#handleStemStatusUpdate);
+    this.#stemPool?.on('connected', this.#handleStemAvailability);
+    this.#stemPool?.on('disconnected', this.#handleStemAvailability);
 
     this.#library = new MusicLibrary<Station>(
       this.id,
@@ -305,6 +330,222 @@ export class Station extends TypedEmitter<StationEvents> {
     return this.#musicDb;
   }
 
+  /**
+   * The stem service is set up for this station, whether or not a server is reachable at the moment
+   */
+  get stemConfigured() {
+    return this.#stemPool !== undefined;
+  }
+
+  /**
+   * True only while the stem service is configured and a compatible stemia server has answered the handshake
+   */
+  get stemAvailable() {
+    return this.#stemPool?.connected ?? false;
+  }
+
+  #handleStemAvailability = () => {
+    this.#logger.info('Stem service is %s', this.stemAvailable ? 'available' : 'unavailable');
+    this.emit('stemAvailableChange', this.stemAvailable);
+  }
+
+  /**
+   * Status of the stem of a track, by file path or track id.
+   * It is the status of the shared stem, whether or not this station has the stem enabled
+   */
+  getStemStatus(by: { path: string } | { id: string }): StemStatus | undefined {
+    return this.#stemPool?.status(by);
+  }
+
+  #handleStemStatusUpdate = (track: StemTrack, status: StemStatus | undefined, progress?: number) => {
+    this.emit('stemStatusUpdate', track, status, progress);
+  }
+
+  get stemEnabled() {
+    return this.#stemEnabled;
+  }
+
+  /**
+   * Switch the whole station, all listeners, to the vocal-less stem.
+   * Enabling is ignored only when the stem service is not configured. While the service is unavailable,
+   * the stems which are already made are still used, and the others wait for the service to come back.
+   */
+  set stemEnabled(enabled: boolean) {
+    if (!this.#stemPool) {
+      if (enabled) {
+        this.#logger.warn('Cannot enable the stem, the service is not configured');
+      }
+
+      return;
+    }
+
+    if (this.#stemEnabled === enabled) {
+      return;
+    }
+
+    this.#stemEnabled = enabled;
+    this.#logger.info('Stem %s, mix=%d%%', enabled ? 'enabled' : 'disabled', Math.round(this.#stemMix * 100));
+
+    if (enabled && !this.stemAvailable) {
+      this.#logger.warn('The stem service is unavailable, only the stems which are already made are used for now');
+    }
+
+    this.medley.currentVariation = enabled ? 'noVocals' : undefined;
+    this.medley.variationMix = enabled ? this.#stemMix : 0;
+
+    if (enabled) {
+      if (this.trackPlay && isStemmable(this.trackPlay.track)) {
+        if (this.#hasTimeForStem()) {
+          this.#submitStem(this.trackPlay.track);
+          this.#expireStemOf(this.activeDeck!, this.trackPlay.track.path);
+        }
+        else {
+          this.#logger.info('Stem skipped for the playing track, less than %ds left: %s', this.#stemPool.options.minRemainingSeconds, this.trackPlay.track.path);
+        }
+      }
+
+      // The tracks which are already loaded into the other decks have left the queue, but they are not played yet
+      for (const index of [0, 1, 2] as const) {
+        if (index !== this.activeDeck) {
+          const loaded = this.#boombox.getDeckInfo(index).trackPlay;
+
+          if (loaded) {
+            this.#submitStem(loaded.track);
+          }
+        }
+      }
+
+      for (let i = 0; i < this.queue.length; i++) {
+        this.#submitStem(this.queue.get(i));
+      }
+    }
+
+  }
+
+  /**
+   * Wet/dry balance of the stem when it is enabled, 0 = the original track only, 1 = the stem only
+   */
+  get stemMix() {
+    return this.#stemMix;
+  }
+
+  set stemMix(mix: number) {
+    mix = Math.min(1, Math.max(0, Number.isFinite(mix) ? mix : 1));
+
+    if (mix === this.#stemMix) {
+      return;
+    }
+
+    this.#stemMix = mix;
+
+    if (this.#stemEnabled) {
+      this.medley.variationMix = mix;
+    }
+  }
+
+  /**
+   * Seconds the track on the deck is going to be heard, the track is audible until the transition to the next track is over.
+   * Undefined when positions are not known
+   */
+  #audibleSecondsLeft(deck: DeckIndex | undefined) {
+    if (deck === undefined) {
+      return;
+    }
+
+    const { current, transitionEnd, last, duration } = this.getDeckPositions(deck);
+    const end = transitionEnd ?? last ?? duration;
+
+    if (current === undefined || end === undefined) {
+      return;
+    }
+
+    return end - current;
+  }
+
+  /**
+   * Whether the playing track is going to last long enough for its stem to be of any use.
+   * Positions that are not known do not block the stem
+   */
+  #hasTimeForStem() {
+    const left = this.#audibleSecondsLeft(this.activeDeck);
+    return left === undefined || left >= (this.#stemPool?.options.minRemainingSeconds ?? 0);
+  }
+
+  /**
+   * A stem which is still not ready when the track has less than the minimum time left is of no use,
+   * the pool drops it, if no other station wants it
+   */
+  #expireStemOf(deck: DeckIndex, path: string) {
+    const left = this.#audibleSecondsLeft(deck);
+
+    if (!this.#stemPool || !this.#stemEnabled || left === undefined) {
+      return;
+    }
+
+    this.#stemPool.expire(path, this.id, Date.now() + (left - this.#stemPool.options.minRemainingSeconds) * 1000);
+  }
+
+  /**
+   * Paths of the tracks this station is playing, or has queued or requested: on the decks, in the queue and in the requests.
+   * The stems of these must not be evicted from the cache
+   */
+  *#trackPathsInUse(): Iterable<string> {
+    for (const index of [0, 1, 2] as const) {
+      const path = this.#boombox.getDeckInfo(index).trackPlay?.track.path;
+
+      if (path) {
+        yield path;
+      }
+    }
+
+    for (let i = 0; i < this.queue.length; i++) {
+      yield this.queue.get(i).path;
+    }
+
+    for (const request of this.allRequests.all()) {
+      yield request.path;
+    }
+  }
+
+  #isTrackInUse(path: string) {
+    for (const inUse of this.#trackPathsInUse()) {
+      if (inUse === path) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  #submitStem(track: StationTrack, priority: JobPriority = 'normal') {
+    if (!this.#stemPool || !this.#stemEnabled || !isStemmable(track)) {
+      return;
+    }
+
+    const stem = this.#stemPool.submit({ id: track.id, path: track.path }, priority, this.id);
+
+    if (stem.status === 'done') {
+      this.#logger.debug('Stem is already available: %s', track.path);
+      this.#applyStem(track.path, stem.variations);
+    }
+  }
+
+  #applyStem(path: string, variations: Record<string, StemVariation>) {
+    for (const [name, variation] of Object.entries(variations)) {
+      this.medley.addTrackVariation(path, name, variation);
+    }
+  }
+
+  #handleStemReady = (path: string, variations: Record<string, StemVariation>) => {
+    // The pool is shared, every station hears about every stem.
+    // A stem of a track which is not in use here is applied when the track gets submitted, see `#submitStem`
+    if (!this.#stemEnabled || !this.#isTrackInUse(path)) {
+      return;
+    }
+
+    this.#applyStem(path, variations);
+  }
+
   get availableAudioDevices() {
     return this.medley.getAvailableDevices();
   }
@@ -346,6 +587,8 @@ export class Station extends TypedEmitter<StationEvents> {
   #handleTrackQueued: BoomBoxEventsForStation['trackQueued'] = (track: StationTrack) => {
     this.emit('trackQueued', track);
 
+    this.#submitStem(track);
+
     if (isRequestTrack(track)) {
       this.emit('requestTracksRemoved', [track as unknown as StationRequestedTrack]);
     }
@@ -357,6 +600,12 @@ export class Station extends TypedEmitter<StationEvents> {
 
   #handleDeckUnloaded: BoomBoxEventsForStation['deckUnloaded'] = (deck, trackPlay: StationTrackPlay) => {
     this.emit('deckUnloaded', deck, trackPlay);
+
+    // A track which is unloaded without being finished, nobody is going to hear it, so there is no use of its stem.
+    // The deck is already cleared, and the track is still in use if it is queued, requested or loaded elsewhere
+    if (!this.#isTrackInUse(trackPlay.track.path)) {
+      this.#stemPool?.cancel(trackPlay.track.path, this.id);
+    }
   }
 
   #handleDeckStarted: BoomBoxEventsForStation['deckStarted'] = (deck, trackPlay: StationTrackPlay) => {
@@ -400,6 +649,8 @@ export class Station extends TypedEmitter<StationEvents> {
     }, this.maxTrackHistory);
 
     this.emit('trackStarted', deck, trackPlay, lastTrackPlay);
+
+    this.#expireStemOf(deck, track.path);
   }
 
   #handleTrackActive: BoomBoxEventsForStation['trackActive'] = (deck, trackPlay: StationTrackPlay) => {
@@ -408,6 +659,8 @@ export class Station extends TypedEmitter<StationEvents> {
 
   #handleTrackFinished: BoomBoxEventsForStation['trackFinished'] = (deck, trackPlay: StationTrackPlay) => {
     this.emit('trackFinished', deck, trackPlay);
+
+    this.#stemPool?.cancel(trackPlay.track.path, this.id);
   }
 
   #handleCollectionChange: BoomBoxEventsForStation['collectionChange'] = (e) => {
@@ -828,6 +1081,8 @@ export class Station extends TypedEmitter<StationEvents> {
     }
 
     requestedTrack.track.disallowSweepers = noSweep;
+
+    this.#submitStem(requestedTrack.track, 'high');
 
     this.emit('requestTrackAdded', requestedTrack);
 

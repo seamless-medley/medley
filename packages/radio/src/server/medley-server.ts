@@ -137,7 +137,8 @@ export class MedleyServer extends SocketServerController<RemoteObjects> {
     const station = await createStation({
       ...config,
       id,
-      musicDb: this.musicDb
+      musicDb: this.musicDb,
+      stemPool: this.#stemPool
     });
 
     this.registerStation(station);

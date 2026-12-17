@@ -30,6 +30,7 @@ import type {
 
 import type { AutomatonConfig } from "./config/automaton";
 import { MedleyAutomaton } from "./discord/automaton";
+import type { StemPool } from "./core/stems/pool";
 
 function createCrateFromSequence(id: string, station: Station, sequence: SequenceConfig) {
   const validCollections = sequence.collections.filter(({ id: collectionId }) => station.hasCollection(collectionId));
@@ -113,6 +114,7 @@ export function createStationProfile(station: Station, config: StationProfileCon
 export type StationCreationConfig = StationConfig & {
   id: string;
   musicDb: MusicDb;
+  stemPool?: StemPool;
   onCollectionsScanned?: () => any;
 };
 
@@ -122,6 +124,7 @@ export async function createStation(creationConfig: StationCreationConfig): Prom
       id: stationId,
       onCollectionsScanned,
       musicDb,
+      stemPool,
       musicCollections,
       profiles,
       ...config
@@ -130,7 +133,8 @@ export async function createStation(creationConfig: StationCreationConfig): Prom
     const station = new Station({
       ...config,
       id: stationId,
-      musicDb
+      musicDb,
+      stemPool
     });
 
     const [
