@@ -13,7 +13,7 @@ dependencies = [
     "numpy>=2.0",
     "scipy",
     "av",
-    "websockets",
+    "websockets>=14",
     "rich>=15.0.0",
 ]
 

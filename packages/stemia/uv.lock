@@ -816,7 +816,7 @@ requires-dist = [
     { name = "scipy" },
     { name = "torch", index = "https://download.pytorch.org/whl/cu126" },
     { name = "torchaudio", index = "https://download.pytorch.org/whl/cu126" },
-    { name = "websockets" },
+    { name = "websockets", specifier = ">=14" },
 ]
 
 [[package]]
