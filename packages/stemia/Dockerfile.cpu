@@ -1,0 +1,41 @@
+FROM python:3.13.16-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# CPU-only torch
+RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+# demucs + remaining deps
+RUN pip install --no-cache-dir \
+    "demucs @ git+https://github.com/seamless-medley/demucs@fix/numpy-dep" \
+    numpy>=2.0 \
+    scipy \
+    av \
+    "websockets>=14" \
+    rich
+
+
+FROM python:3.13.16-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/lib /usr/local/lib
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Pre-download htdemucs model weights during build
+RUN ffmpeg -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 /tmp/dummy.mp3 && \
+    demucs --two-stems=vocals --mp3 --out /tmp/demucs-out /tmp/dummy.mp3 ; \
+    rm -rf /tmp/dummy.mp3 /tmp/demucs-out
+
+ARG STEMIA_VERSION=unknown
+ENV STEMIA_VERSION=$STEMIA_VERSION
+
+WORKDIR /app
+COPY src/ ./
+
+ENTRYPOINT ["python", "stemia.py"]
