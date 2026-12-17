@@ -21,6 +21,11 @@ VERSION = os.environ.get("STEMIA_VERSION", "unknown")
 # The device demucs `Separator` separates on, it uses CUDA whenever available, and the CPU otherwise
 DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 
+# Jobs (running + waiting) the server holds at once, a job beyond this is refused as busy.
+# Raising it hides the upload time of the next track behind the current job,
+# but a client which sees the server as free may then queue behind another client.
+MAX_BACKLOG = 1
+
 
 class StemServer:
     def __init__(self):
@@ -56,6 +61,10 @@ class StemServer:
             "running": 1 if self.current else 0,
             "queued": sum(1 for job in self.waiting.values() if not job.cancelled),
         }
+
+    def is_busy(self) -> bool:
+        status = self.status()
+        return status["running"] + status["queued"] >= MAX_BACKLOG
 
     async def broadcast_status(self) -> None:
         """Tell all clients how busy the server is, only when it has changed"""
@@ -193,6 +202,18 @@ class StemServer:
 
                         case MsgType.JOB_SUBMIT:
                             job_id = msg["jobId"]
+
+                            if self.is_busy():
+                                await self.send_command(ws, MsgType.JOB_ERROR, {
+                                    "jobId": job_id,
+                                    "trackId": msg.get("trackId", ""),
+                                    "error": "Server is busy",
+                                    "code": "busy",
+                                })
+
+                                log.info("job %s refused: busy", job_id)
+                                continue
+
                             priority = msg.get("priority", "normal")
                             transfer_mode = "inputName" in msg and "inputPath" not in msg
 
