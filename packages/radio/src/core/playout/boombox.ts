@@ -292,7 +292,7 @@ export class BoomBox<R extends BaseRequester, P extends BoomBoxProfile = CratePr
       return {};
     }
 
-    return this.medley.getDeckPositions(index);
+    return this.medley.getDeckPositions(index) ?? {};
   }
 
   getDeckInfo(index: DeckIndex): Readonly<DeckInfoWithPositions> {
