@@ -158,11 +158,85 @@
       "items": {
         "$ref": "#/$defs/streaming_output"
       }
+    },
+    "stemia": {
+      "title": "Stemia",
+      "description": "Stem separation service, enables the karaoke (vocals removal) switch of stations",
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "title": "Endpoint",
+          "description": "A stemia server, shorthand of `endpoints` for a single server. Either its WebSocket URL, or the URL along with the token it requires",
+          "$ref": "#/$defs/stemiaEndpoint",
+          "examples": ["ws://localhost:3002", { "url": "wss://abc123-3002.proxy.runpod.net", "token": "stm_..." }]
+        },
+        "endpoints": {
+          "title": "Endpoints",
+          "description": "The stemia servers. Each server separates one track at a time, waiting jobs are taken by whichever server is idle",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/stemiaEndpoint"
+          },
+          "examples": [["ws://gpu-box:3002", { "url": "wss://abc123-3002.proxy.runpod.net", "token": "stm_..." }]]
+        },
+        "workingDir": {
+          "title": "Working directory",
+          "description": "Where the stems are kept, one folder per track. Defaults to a folder in the temporary directory. Must not be shared with another radio",
+          "type": "string",
+          "minLength": 1
+        },
+        "minRemainingSeconds": {
+          "title": "Minimum remaining time",
+          "description": "A stem is only requested if the track is going to be heard for at least this many seconds after the stem is ready, otherwise it is of no use",
+          "type": "number",
+          "minimum": 0,
+          "default": 30
+        },
+        "maxCacheEntries": {
+          "title": "Max cache entries",
+          "description": "Maximum number of tracks whose stems are kept, the least recently used are evicted first",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "default": 50
+        }
+      },
+      "anyOf": [{ "required": ["endpoint"] }, { "required": ["endpoints"] }],
+      "additionalProperties": false
     }
   },
   "required": ["db", "stations"],
   "additionalProperties": false,
   "$defs": {
+    "stemiaEndpoint": {
+      "title": "Stemia endpoint",
+      "description": "A stemia server, either its WebSocket URL, or the URL along with the token it requires",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^wss?://"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^wss?://"
+            },
+            "token": {
+              "title": "Token",
+              "description": "Access token of the server, made by `stemia.py token add`. It is not needed when the server is on a trusted, private network, and use `wss://` when the server is not",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["url"],
+          "additionalProperties": false
+        }
+      ]
+    },
     "db": {
       "title": "Database",
       "oneOf": [
@@ -758,7 +832,7 @@
         },
         "gain": {
           "title": "Gain",
-          "markdownDescription": "Audio gain level\n- 0 → 0%\n- 0.5 → 50%\n- 1.0 → 100%",
+          "markdownDescription": "Audio gain level\n- 0 -> 0%\n- 0.5 -> 50%\n- 1.0 -> 100%",
           "type": "number",
           "minimum": 0,
           "maximum": 1,

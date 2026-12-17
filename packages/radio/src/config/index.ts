@@ -9,6 +9,7 @@ import { AutomatonConfig } from './automaton';
 import { ServerConfig } from './server';
 import { WebRtcConfig } from './webrtc';
 import { StreamingConfigs } from './streaming';
+import { StemiaConfig } from './stemia';
 
 async function parseYAML(s: string) {
   return parse(s);
@@ -20,7 +21,8 @@ const Config = z.object({
   webrtc: WebRtcConfig.optional(),
   stations: z.record(z.string(), StationConfig, { error: () => 'No stations' }),
   automatons: z.record(z.string(), AutomatonConfig, { error: () => 'No automatons' }),
-  streaming: StreamingConfigs.optional()
+  streaming: StreamingConfigs.optional(),
+  stemia: StemiaConfig.optional()
 }, {
   error: (issue) => 'Configuration file is empty or malformed'
 }).strict();

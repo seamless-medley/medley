@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { noop } from "lodash";
 
 import { createLogger } from "../logging";
@@ -30,6 +32,8 @@ import { MusicDb, Station, StationEvents } from "../core";
 import { Db } from "../db/db";
 import { WebRtcConfig } from "../config/webrtc";
 import { UDPAdapter } from "../streaming/udp/adapter";
+import { StemPool } from "../core/stems/pool";
+import { getStemiaEndpoints } from "../config/stemia";
 
 const logger = createLogger({ name: 'medley-server' });
 
@@ -45,6 +49,8 @@ export class MedleyServer extends SocketServerController<RemoteObjects> {
   #musicDb!: MusicDbClient;
 
   #db!: Db;
+
+  #stemPool?: StemPool;
 
   #audioServer: AudioWebSocketServer;
 
@@ -100,6 +106,22 @@ export class MedleyServer extends SocketServerController<RemoteObjects> {
 
     if (this.#rtcTransponder) {
       this.register('transponder', '~', new ExposedTransponder(this.#rtcTransponder));
+    }
+
+    if (this.#configs.stemia) {
+      const stemPool = new StemPool({
+        endpoints: getStemiaEndpoints(this.#configs.stemia),
+        maxCacheEntries: this.#configs.stemia.maxCacheEntries,
+        minRemainingSeconds: this.#configs.stemia.minRemainingSeconds,
+        workingDir: this.#configs.stemia.workingDir ?? join(tmpdir(), "medley", "stems")
+      });
+
+      this.#stemPool = await stemPool.start()
+        .then(() => stemPool)
+        .catch((e) => {
+          logger.error(e, 'Could not start the stem pool');
+          return undefined;
+        });
     }
 
     this.#stations = await this.#createStations();
@@ -313,6 +335,7 @@ export class MedleyServer extends SocketServerController<RemoteObjects> {
 
   terminate() {
     this.io.close();
+    this.#stemPool?.stop();
     this.#musicDb?.dispose();
   }
 
