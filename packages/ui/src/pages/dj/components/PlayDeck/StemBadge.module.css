@@ -1,0 +1,92 @@
+.stem-badge {
+    --stem-color: var(--mantine-color-gray-filled);
+
+    /* The fill is placed against the badge */
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    padding: 0 6px;
+
+    opacity: 0.95;
+
+    font-size: 0.6em;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    /* No background, the colour of the text and the border tells the status */
+    color: var(--stem-color);
+
+    border: 0.1px solid var(--stem-color);
+    transition: color 0.3s, border-color 0.3s;
+
+    user-select: none;
+
+    &[data-status="queued"] {
+        --stem-color: var(--mantine-color-gray-filled);
+    }
+
+    /* The only status with a background, it is filled to show the progress */
+    &[data-status="processing"] {
+        --stem-color: var(--mantine-color-blue-filled);
+
+        color: var(--mantine-color-white);
+        background: color-mix(in srgb, var(--stem-color) 30%, transparent);
+
+        /* The border glows while the work is going on */
+        --stem-glow: var(--mantine-color-blue-4);
+
+        box-shadow: 0 0 4px 0 var(--stem-glow);
+        animation: stem-glow 0.5s ease-in-out infinite; /* 120 bpm, one pulse per beat */
+    }
+
+    &[data-status="ready"] {
+        --stem-color: var(--mantine-color-green-filled);
+    }
+
+    &[data-status="failed"] {
+        --stem-color: var(--mantine-color-red-filled);
+    }
+}
+
+.fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--stem-fill, 0%);
+    background: var(--stem-color);
+    transition: width 0.1s ease-out, background-color 0.3s;
+
+    /* The percentage is not known, or there is nothing to count yet */
+    &[data-indeterminate] {
+        width: 100%;
+        background: repeating-linear-gradient(
+            -45deg,
+            var(--stem-color) 0 6px,
+            color-mix(in srgb, var(--stem-color) 45%, transparent) 6px 12px
+        );
+        background-size: 17px 100%;
+        animation: stem-stripes 0.8s linear infinite;
+    }
+}
+
+.label {
+    position: relative;
+}
+
+@keyframes stem-stripes {
+    from { background-position: 0 0; }
+    to { background-position: 17px 0; }
+}
+
+@keyframes stem-glow {
+    0%, 100% { box-shadow: 0 0 2px 0 var(--stem-glow); }
+    50% { box-shadow: 0 0 7px 1px var(--stem-glow); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stem-badge[data-status="processing"],
+    .fill[data-indeterminate] {
+        animation: none;
+    }
+}

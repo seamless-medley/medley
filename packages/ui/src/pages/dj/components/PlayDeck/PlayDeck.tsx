@@ -20,6 +20,7 @@ import { DJConsoleRoute } from "../../DJConsolePage/route";
 import { CollectionRoute } from "../../CollectionPage/route";
 import { colorForArtist } from "../CollectionTracks";
 import { RequesterInfo } from "../RequesterInfo";
+import { StemBadge } from "./StemBadge";
 
 export type PlayDeckProps = {
   stationId: string | undefined;
@@ -132,6 +133,23 @@ export const PlayHead: React.FC<PlayDeckProps> = React.memo(({ stationId, index 
   )
 });
 
+/**
+ * It follows the stem on its own, the progress changes often and the rest of the deck must not render for it
+ */
+const DeckStem: React.FC<Pick<PlayDeckProps, 'stationId' | 'index'>> = React.memo(({ stationId, index }) => {
+  const { stem, stemProgress } = useDeckInfo(stationId, index, 'stem', 'stemProgress');
+
+  if (!stem) {
+    return null;
+  }
+
+  return (
+    <Box className={classes.infoStem}>
+      <StemBadge status={stem} progress={stemProgress} />
+    </Box>
+  );
+});
+
 export const PlayDeck: React.FC<PlayDeckProps> = React.memo(({ stationId, index, controlComponent }) => {
   const { trackPlay } = useDeckInfo(stationId, index, 'trackPlay');
   const { cover } = useDeckCover(stationId, index);
@@ -185,17 +203,22 @@ export const PlayDeck: React.FC<PlayDeckProps> = React.memo(({ stationId, index,
       <Flex className={classes.infoBox}>
         <Flex className={classes.info}>
           <Flex gap={0} className={classes.infoTags}>
-            <TransitionText
-              fw={600}
-              transition={{ delay: 0.4 }}
-              autoscroll
-              py={4}
-              stableId={title}
-            >
-              {title ?? trackPlay?.track?.path}
-            </TransitionText>
+            <Box className={classes.infoTitle}>
+              <TransitionText
+                className={classes.infoTitleText}
+                fw={600}
+                transition={{ delay: 0.4 }}
+                autoscroll
+                stableId={title}
+              >
+                {title ?? trackPlay?.track?.path}
+              </TransitionText>
+
+              <DeckStem stationId={stationId} index={index} />
+            </Box>
 
             <TransitionText
+              mt={4}
               transition={{ delay: 0.5 }}
               autoscroll
               stableId={artist}

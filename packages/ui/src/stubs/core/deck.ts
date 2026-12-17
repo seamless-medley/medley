@@ -8,6 +8,10 @@ export const StubDeck = StubOf<Deck>(class StubbingDeck {
 
   trackPlay = undefined as any;
 
+  stem = undefined as any;
+
+  stemProgress = undefined as any;
+
   cp = undefined as any;
 
   current = undefined as any;

@@ -56,6 +56,26 @@
     overflow: hidden;
 }
 
+.info-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* The title takes what the badge leaves, a long one scrolls */
+.info-title-text {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.info-stem {
+    flex: none;
+
+    /* The badge is an item, not text, otherwise the line height of the text stretches the box and pushes the badge down */
+    display: flex;
+    align-items: center;
+}
+
 .info-tags {
     display: flex;
     flex-direction: column;
