@@ -79,6 +79,24 @@ class StemServer:
             *(self.send_command(ws, MsgType.STATUS_REPLY, status) for ws in list(self.clients))
         )
 
+    def find_job(self, job_id: str) -> Job | None:
+        """A job which is waiting, or the one being separated, which is no longer in `pending`"""
+        if job := self.pending.get(job_id):
+            return job
+
+        if self.current and self.current.job_id == job_id:
+            return self.current
+
+        return None
+
+    def live_jobs(self) -> list[Job]:
+        jobs = list(self.pending.values())
+
+        if self.current and self.current not in jobs:
+            jobs.append(self.current)
+
+        return jobs
+
     def discard_job(self, job_id: str) -> None:
         self.pending.pop(job_id, None)
         self.input_ready.pop(job_id, None)
@@ -250,7 +268,7 @@ class StemServer:
                         case MsgType.JOB_CANCEL:
                             job_id = msg["jobId"]
 
-                            if job := self.pending.get(job_id):
+                            if job := self.find_job(job_id):
                                 job.cancelled = True
                                 if event := self.input_ready.get(job_id):
                                     event.set()
@@ -266,7 +284,7 @@ class StemServer:
         finally:
             self.clients.discard(ws)
 
-            for job in list(self.pending.values()):
+            for job in self.live_jobs():
                 if job.ws is ws:
                     job.cancelled = True
                     if event := self.input_ready.get(job.job_id):

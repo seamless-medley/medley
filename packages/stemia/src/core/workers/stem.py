@@ -18,6 +18,10 @@ from ..server import StemServer
 log = logging.getLogger("stemia")
 
 
+class SeparationCancelled(Exception):
+    """Raised by the progress callback to abort a separation which nobody waits for anymore"""
+
+
 def demucs_separate(
     input_path: str,
     output_dir: str,
@@ -51,6 +55,10 @@ def make_service_callback(job, loop: asyncio.AbstractEventLoop) -> Callable:
     last_sent: list[float] = [0.0]
 
     def callback(data: dict) -> None:
+        # demucs cannot be interrupted from outside, an exception from here is the only way to stop it between chunks
+        if job.cancelled:
+            raise SeparationCancelled()
+
         now = time.monotonic()
         state = data.get("state")
         audio_length = data.get("audio_length", 1)
@@ -128,6 +136,11 @@ async def process_job(server: StemServer, loop: asyncio.AbstractEventLoop, job):
             no_vocals=no_vocals,
             sr=sr,
         ))
+
+    except SeparationCancelled:
+        log.info("job %s cancelled during separation", job.job_id)
+        server.discard_job(job.job_id)
+        job.cleanup_temp()
 
     except Exception as e:
         log.exception("job %s failed during separation", job.job_id)
