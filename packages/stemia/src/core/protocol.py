@@ -11,24 +11,30 @@ For file frames, job_id identifies the job and payload is raw bytes.
 For command frames, job_id is "" and payload is UTF-8 JSON.
 
 OpCode bit flags:
-  bit 7 = 1 → blob/file frame  (0 = command frame)
-  bit 6 = 1 → server → client  (0 = client → server)
+  bit 7 = 1 -> blob/file frame  (0 = command frame)
+  bit 6 = 1 -> server -> client  (0 = client -> server)
 
-OpCode types — commands, client → server  (0x00–0x3f), payload = UTF-8 JSON:
-  0x00  job:submit   { jobId, trackId, priority, inputPath?, outputDir?, inputName? }
-  0x01  job:cancel   { jobId }
+OpCode types — commands, client -> server  (0x00–0x3f), payload = UTF-8 JSON:
+  0x00  hello        { protocol }
+  0x10  job:submit   { jobId, trackId, priority, inputPath?, outputDir?, inputName? }
+  0x11  job:cancel   { jobId }
 
-OpCode types — commands, server → client  (0x40–0x7f), payload = UTF-8 JSON:
-  0x40  job:accepted { jobId }
-  0x41  job:progress { jobId, stage, progress }
-  0x42  job:done     { jobId, trackId, result }
-  0x43  job:error    { jobId, trackId, error }
+  0x00–0x0f are reserved for protocol intrinsics (handshake and the like), jobs start at 0x10.
 
-OpCode types — file, client → server  (0x80–0xbf):
+OpCode types — commands, server -> client  (0x40–0x7f), payload = UTF-8 JSON:
+  0x40  hello        { server, protocol, version, device }   device = "gpu" | "cpu"
+  0x50  job:accepted { jobId }
+  0x51  job:progress { jobId, stage, progress }
+  0x52  job:done     { jobId, trackId, result }
+  0x53  job:error    { jobId, trackId, error }
+
+  0x40–0x4f are reserved for protocol intrinsics, jobs start at 0x50.
+
+OpCode types — file, client -> server  (0x80–0xbf):
   0x80  file:input:chunk  one chunk of a chunked upload
   0x81  file:input:end    last chunk; server reassembles
 
-OpCode types — file, server → client  (0xc0–0xff):
+OpCode types — file, server -> client  (0xc0–0xff):
   0xc0  file:output:chunk one chunk of a chunked download
   0xc1  file:output:end   last chunk; client reassembles
 """
@@ -43,15 +49,23 @@ from typing import Any
 FLAG_BLOB     = 1 << 7
 FLAG_RESPONSE = 1 << 6
 
+PROTOCOL_VERSION = 1
+
 
 class MsgType(IntEnum):
-    JOB_SUBMIT        = 0x00
-    JOB_CANCEL        = 0x01
+    # 0x00-0x0f: protocol intrinsics
+    HELLO             = 0x00
 
-    JOB_ACCEPTED      = FLAG_RESPONSE | 0x00
-    JOB_PROGRESS      = FLAG_RESPONSE | 0x01
-    JOB_DONE          = FLAG_RESPONSE | 0x02
-    JOB_ERROR         = FLAG_RESPONSE | 0x03
+    # 0x10-: jobs
+    JOB_SUBMIT        = 0x10
+    JOB_CANCEL        = 0x11
+
+    HELLO_REPLY       = FLAG_RESPONSE | 0x00
+
+    JOB_ACCEPTED      = FLAG_RESPONSE | 0x10
+    JOB_PROGRESS      = FLAG_RESPONSE | 0x11
+    JOB_DONE          = FLAG_RESPONSE | 0x12
+    JOB_ERROR         = FLAG_RESPONSE | 0x13
 
     FILE_INPUT_CHUNK  = FLAG_BLOB | 0x00
     FILE_INPUT_END    = FLAG_BLOB | 0x01

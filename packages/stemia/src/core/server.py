@@ -4,15 +4,22 @@ import os
 import tempfile
 from pathlib import Path
 
+import torch
 import websockets
 from websockets.server import ServerProtocol
 
-from core.protocol import MsgType, FLAG_BLOB, FLAG_RESPONSE, encode_frame, encode_command, decode_frame, decode_command
+from core.protocol import MsgType, FLAG_BLOB, FLAG_RESPONSE, PROTOCOL_VERSION, encode_frame, encode_command, decode_frame, decode_command
 from core.models import Job, MeasureTask
 
 log = logging.getLogger("stemia")
 
 OUTPUT_CHUNK_SIZE = 256 * 1024  # 256 KB per output chunk
+
+# Set at image build time, `docker build --build-arg STEMIA_VERSION=x.y.z`
+VERSION = os.environ.get("STEMIA_VERSION", "unknown")
+
+# The device demucs `Separator` separates on, it uses CUDA whenever available, and the CPU otherwise
+DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 
 
 class StemServer:
@@ -125,6 +132,16 @@ class StemServer:
                         continue
 
                     match frame.msg_type:
+                        case MsgType.HELLO:
+                            await self.send_command(ws, MsgType.HELLO_REPLY, {
+                                "server": "stemia",
+                                "protocol": PROTOCOL_VERSION,
+                                "version": VERSION,
+                                "device": DEVICE,
+                            })
+
+                            log.info("hello from client %s (protocol=%s)", ws.remote_address, msg.get("protocol"))
+
                         case MsgType.JOB_SUBMIT:
                             job_id = msg["jobId"]
                             priority = msg.get("priority", "normal")
