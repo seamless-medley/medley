@@ -75,7 +75,7 @@ def main():
     result = {
         "noVocals": {
             "path": str(stem_path),
-            "offsetSeconds": round(offset_seconds, 6),
+            "offsetSeconds": round(offset_seconds, 8),
             "gainDb": round(gain_db, 2),
         }
     }
