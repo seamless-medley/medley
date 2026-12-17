@@ -425,7 +425,7 @@ export class VoiceConnection extends TypedEmitter<VoiceConnectionEvents> {
     }
 
     if (message.op === VoiceOpcodes.DaveMlsWelcome) {
-      const { transitionId, success } = this.#state.dave.processWelcome(message.payload);
+      const { transitionId, success } = this.#state.dave.processWelcome(message.payload, this.#state.connectionData.connectedClients);
 
       if (success) {
         if (transitionId === 0) {
@@ -515,6 +515,13 @@ export class VoiceConnection extends TypedEmitter<VoiceConnectionEvents> {
   }
 
   #createAudioPacket(opusPacket: Buffer, connectionData: ConnectionData, daveSession?: DaveSession) {
+    // null means there is no key to encrypt with yet, the packet must be dropped, never sent in clear
+    const packet = daveSession ? daveSession.encrypt(opusPacket) : opusPacket;
+
+    if (!packet) {
+      return;
+    }
+
     const header = createRTPHeader({
       ssrc: connectionData.ssrc,
       sequence: connectionData.sequence,
@@ -525,10 +532,9 @@ export class VoiceConnection extends TypedEmitter<VoiceConnectionEvents> {
     header.copy(this.#nonceBuffer, 0, 0, 12);
 
     return Buffer.concat(packVoiceData(
-      opusPacket,
+      packet,
       header,
-      connectionData,
-      daveSession
+      connectionData
     ))
   }
 
@@ -600,10 +606,8 @@ function chooseEncryptionMode(serverModes: EncryptionMode[]) {
   return mode;
 }
 
-function packVoiceData(opusPacket: Buffer, header: Buffer, connectionData: ConnectionData, daveSession?: DaveSession) {
+function packVoiceData(packet: Buffer, header: Buffer, connectionData: ConnectionData) {
   const { secretKey, encryptionMode } = connectionData;
-
-  const packet = daveSession?.encrypt(opusPacket) ?? opusPacket;
 
   connectionData.nonce++;
 

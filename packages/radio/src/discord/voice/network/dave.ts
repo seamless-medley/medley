@@ -4,8 +4,6 @@ import { DavePrepareEpochData, DavePrepareTransitionData, SILENCE_FRAME } from "
 
 const TRANSITION_EXPIRY = 10;
 
-const TRANSITION_EXPIRY_PENDING_DOWNGRADE = 24;
-
 export type TransitionResult = {
 	success: boolean;
 	transitionId: number;
@@ -27,7 +25,7 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 
   #pendingTransitions = new Map<number, number>();
 
-  #downgraded = false;
+  #downgraded: boolean;
 
   reinitializing = false;
 
@@ -39,6 +37,11 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
     this.#protocolVersion = protocolVersion;
     this.#userId = userId;
     this.#channelId = channelId;
+    this.#downgraded = protocolVersion === 0;
+  }
+
+  get #available() {
+    return this.#protocolVersion !== 0 && !this.#downgraded;
   }
 
 	public destroy() {
@@ -50,11 +53,18 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 	}
 
   reinit() {
+    this.#pendingTransitions.clear();
+
     if (this.#protocolVersion > 0) {
       if (this.#session) {
         this.#session.reinit(this.#protocolVersion, this.#userId, this.#channelId);
       } else {
         this.#session = new DaveySession(this.#protocolVersion, this.#userId, this.#channelId);
+      }
+
+      // When upgrading, unencrypted packets are still sent until the transition is executed
+      if (this.#downgraded) {
+        this.#session.setPassthroughMode(true);
       }
 
       this.emit('keyPackage', this.#session.getSerializedKeyPackage());
@@ -64,7 +74,7 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 
     if (this.#session) {
       this.#session.reset();
-      this.#session.setPassthroughMode(true, TRANSITION_EXPIRY);
+      this.#session.setPassthroughMode(true);
     }
   }
 
@@ -88,22 +98,42 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
   prepareTransition(data: DavePrepareTransitionData) {
     this.#pendingTransitions.set(data.transition_id, data.protocol_version);
 
+    try {
+      this.#session?.prepareTransition(data.transition_id, data.protocol_version);
+    } catch {
+      return false;
+    }
+
+    if (data.protocol_version === 0) {
+      this.#session?.setPassthroughMode(true);
+    }
+
+    // The transition of ID 0 is for (re)initialization, it is executed at once
     if (data.transition_id === 0) {
-			this.executeTransition(data.transition_id);
-		} else {
-			if (data.protocol_version === 0) {
-        this.#session?.setPassthroughMode(true, TRANSITION_EXPIRY_PENDING_DOWNGRADE)
-      }
+      this.executeTransition(data.transition_id);
+    } else {
+      return true;
+    }
 
-			return true;
-		}
-
-		return false;
+    return false;
   }
 
   executeTransition(transitionId: number) {
     if (!this.#pendingTransitions.has(transitionId)) {
       return false;
+    }
+
+    // ID 0 is already executed by davey
+    if (transitionId !== 0) {
+      try {
+        if (!this.#session?.executeTransition(transitionId)) {
+          this.#pendingTransitions.delete(transitionId);
+          return false;
+        }
+      } catch {
+        this.#pendingTransitions.delete(transitionId);
+        return false;
+      }
     }
 
     const oldVersion = this.#protocolVersion;
@@ -113,7 +143,7 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
       this.#downgraded = true;
     } else if (transitionId > 0 && this.#downgraded) {
       this.#downgraded = false;
-      this.#session?.setPassthroughMode(true, TRANSITION_EXPIRY);
+      this.#session?.setPassthroughMode(false, TRANSITION_EXPIRY);
     }
 
     this.reinitializing = false;
@@ -123,9 +153,17 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 		return true;
   }
 
+  /**
+   * @returns The encrypted packet, or `null` when there is no key yet and the packet must be dropped
+   */
   encrypt(packet: Buffer) {
-    if (this.#protocolVersion === 0 || !this.#session?.ready || packet.equals(SILENCE_FRAME)) {
+    if (!this.#available || !this.#session?.ready || packet.equals(SILENCE_FRAME)) {
       return packet;
+    }
+
+    // After a welcome there is no key until the transition is executed, drop the frames until then
+    if (!this.#session.canEncrypt) {
+      return null;
     }
 
     return this.#session.encryptOpus(packet);
@@ -150,7 +188,7 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 		const { commit, welcome } = this.#session.processProposals(
 			optype,
 			payload.subarray(1),
-			Array.from(connectedClients),
+			[...connectedClients, this.#userId],
 		);
 
 		if (!commit) {
@@ -167,7 +205,12 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 
 		const transitionId = payload.readUInt16BE(0);
 		try {
-			this.#session.processCommit(payload.subarray(2));
+			if (!this.#session.processCommit(payload.subarray(2))) {
+				// ignored commit, nothing to transition to
+				return { transitionId, success: false };
+			}
+
+			this.#session.prepareTransition(transitionId, this.#session.protocolVersion);
 			if (transitionId === 0) {
 				this.reinitializing = false;
 				this.lastTransitionId = transitionId;
@@ -182,14 +225,16 @@ export class DaveSession extends TypedEmitter<DaveSessionEvents> {
 		}
 	}
 
-	processWelcome(payload: Buffer): TransitionResult {
+	processWelcome(payload: Buffer, connectedClients: Set<string>): TransitionResult {
 		if (!this.#session) {
       throw new Error('No session available');
     }
 
 		const transitionId = payload.readUInt16BE(0);
 		try {
-			this.#session.processWelcome(payload.subarray(2));
+			// The roster of a welcome includes ourselves
+			this.#session.processWelcome(payload.subarray(2), [...connectedClients, this.#userId]);
+			this.#session.prepareTransition(transitionId, this.#session.protocolVersion);
 			if (transitionId === 0) {
 				this.reinitializing = false;
 				this.lastTransitionId = transitionId;

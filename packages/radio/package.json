@@ -33,7 +33,7 @@
     "@seamless-medley/medley": "0.6.0",
     "@seamless-medley/remote": "../remote",
     "@seamless-medley/utils": "../utils",
-    "@snazzah/davey": "^0.1.12",
+    "@snazzah/davey": "^0.2.1",
     "axios": "^1.18.1",
     "bufferutil": "^4.0.8",
     "cfonts": "^3.2.0",
