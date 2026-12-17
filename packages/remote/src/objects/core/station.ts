@@ -33,6 +33,14 @@ export interface Station {
   readonly currentCrate: string | undefined;
   readonly requestsCount: number;
   readonly historyCount: number;
+  /** The stem service is set up, whether or not a server is reachable */
+  readonly stemConfigured: boolean;
+  /** A compatible stemia server is connected */
+  readonly stemAvailable: boolean;
+  /** Enabling is ignored when the stem service is not configured, while it is unavailable the stems already made are used */
+  stemEnabled: boolean;
+  /** 0 = original only, 1 = stem only */
+  stemMix: number;
 
   start(): void;
   pause(): void;
