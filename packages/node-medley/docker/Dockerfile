@@ -1,7 +1,7 @@
 # This is for building linux native module using docker
 # Usage: pnpm prebuild:linux[-arm64]
 
-FROM node:24.18.0-bookworm
+FROM node:26.15.1-bookworm
 
 RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@11.9.0
 
