@@ -3,7 +3,7 @@ import mkcert from 'vite-plugin-mkcert';
 import react from "@vitejs/plugin-react";
 import { tanstackRouter  } from '@tanstack/router-plugin/vite';
 import babel from '@rolldown/plugin-babel';
-import { version } from './package.json';
+import pkg from './package.json' with { type: 'json' };
 
 const matchPkg = (...names: string[]) => (id: string) => names.some(n => id.includes(`/node_modules/${n}/`) || id.includes(`\\node_modules\\${n}\\`));
 
@@ -11,7 +11,7 @@ export default defineConfig({
   root: './src',
   publicDir: '../public',
   define: {
-    __UI_VERSION__: `${JSON.stringify(version)}`
+    __UI_VERSION__: `${JSON.stringify(pkg.version)}`
   },
   resolve: {
     tsconfigPaths: true
