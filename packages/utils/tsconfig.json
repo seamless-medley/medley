@@ -9,7 +9,6 @@
     "removeComments": true,
     "isolatedModules": true,
     "strict": true,
-    "experimentalDecorators": true,
     "moduleResolution": "nodenext",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
