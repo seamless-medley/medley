@@ -3,7 +3,7 @@
 const { dirname } = require('path');
 const workerpool = require('workerpool');
 
-/** @type {import('@seamless-medley/medley')} */
+/** @type {typeof import('@seamless-medley/medley')} */
 const { Medley } = process.env.MEDLEY_DEV
     // @ts-ignore
     ? require('node-gyp-build')(dirname(dirname(require.resolve('@seamless-medley/medley'))))
