@@ -6,7 +6,6 @@
     "jsx": "react-jsx",
     "allowJs": true,
     "strict": true,
-    "experimentalDecorators": true,
     "moduleResolution": "nodenext",
     "isolatedModules": true,
     "skipLibCheck": true,
