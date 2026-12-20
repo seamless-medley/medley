@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { argv } from 'node:process';
 import { inc, parse, ReleaseType } from 'semver';
 import { PackageJson } from 'type-fest';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 
 const types = ['major', 'minor', 'patch'];
 

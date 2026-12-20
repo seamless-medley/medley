@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { emptyDir, copy, outputJson, outputFile } from 'fs-extra';
 import type { PackageJson } from 'type-fest';
 import { chain } from 'lodash';
-import simpleGit  from 'simple-git';
+import { simpleGit }  from 'simple-git';
 import yaml from 'yaml';
 
 async function getVersionString(mainVersion: string) {
