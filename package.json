@@ -19,7 +19,7 @@
     "@types/node": "^24.1.0",
     "husky": "^9.1.7",
     "turbo": "^2.10.0",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "packageManager": "pnpm@11.9.0",
   "devEngines": {
