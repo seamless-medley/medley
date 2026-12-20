@@ -8,7 +8,9 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: example
 
   radio:
-    image: ghcr.io/seamless-medley/medley:latest
+    build:
+      context: ../../../
+      dockerfile: ./packages/radio/docker/Dockerfile
     restart: unless-stopped
     depends_on:
       - mongo
