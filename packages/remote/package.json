@@ -6,7 +6,7 @@
     "@seamless-medley/medley": "0.6.0",
     "@seamless-medley/radio": "../radio",
     "@seamless-medley/utils": "../utils",
-    "mediasoup": "^3.20.10",
+    "mediasoup": "^3.34.1",
     "type-fest": "^6.0.3"
   }
 }
