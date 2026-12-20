@@ -1,4 +1,12 @@
+.git/modules/
+.turbo/
+.secrets/
+.claude/
 **/node_modules/
 docker/
+packages/minimp3/
+packages/juce/
+packages/engine/
 packages/node-medley/
-packages/engine/msvc
+packages/stemia/
+packages/radio/config-*.yml
