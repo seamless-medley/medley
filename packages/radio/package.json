@@ -18,8 +18,8 @@
     "clean": "rimraf .turbo build package",
     "rebuild-opus-electron": "tsx scripts/rebuild-opus-electron",
     "bump-version": "tsx scripts/bump.ts",
-    "dev": "cross-env MEDLEY_DEV_NO_TRACE=1 DEBUG=1 NODE_ENV=development ts-node src/server/main.ts",
-    "debug": "cross-env MEDLEY_DEV_NO_TRACE=1 DEBUG=1 NODE_ENV=development node -r @swc-node/register --inspect=9229 src/server/main.ts",
+    "dev": "cross-env MEDLEY_DEV_NO_TRACE=1 DEBUG=1 NODE_ENV=development tsx src/server/main.ts",
+    "debug": "cross-env MEDLEY_DEV_NO_TRACE=1 DEBUG=1 NODE_ENV=development node --inspect=9229 --import tsx src/server/main.ts",
     "build": "tsc --build tsconfig.build.json",
     "package": "tsx scripts/package.ts",
     "package:docker": "tsx scripts/build-docker.ts"
@@ -70,7 +70,6 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@swc-node/register": "^1.11.1",
     "@types/express": "^5.0.3",
     "@types/express-session": "^1.19.0",
     "@types/fs-extra": "^11.0.3",
@@ -85,7 +84,6 @@
     "rimraf": "^6.0.1",
     "semver": "^7.8.5",
     "simple-git": "^3.36.0",
-    "ts-node": "^10.9.2",
     "tsx": "^4.22.4",
     "type-fest": "^6.0.3",
     "typescript": "6.0.3"
