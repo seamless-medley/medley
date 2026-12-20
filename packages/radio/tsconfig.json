@@ -1,11 +1,10 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["DOM", "ES2022"],
+    "lib": ["DOM", "ES2022", "ESNext.Decorators"],
     "module": "nodenext",
     "allowJs": true,
     "strict": true,
-    "experimentalDecorators": true,
     "moduleResolution": "nodenext",
     "isolatedModules": true,
     "skipLibCheck": true,

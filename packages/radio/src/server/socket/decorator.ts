@@ -1,62 +1,113 @@
-import "reflect-metadata";
-
 import type { PickProp } from "@seamless-medley/remote";
 import { GuardPredicate, Socket } from "./types";
 import { loggedIn } from "./guards";
 
+const symMeta: symbol = (Symbol as any).metadata ?? Symbol.for('Symbol.metadata');
+
 const $Dependents = Symbol.for("$Dependents");
 
-export function DependsOn<T extends object>(...names: (keyof PickProp<T>)[]): (target: object, propertyKey: string | symbol) => void {
-  return (target, prop) => {
+type DependsOnContext =
+  | ClassMethodDecoratorContext
+  | ClassGetterDecoratorContext
+  | ClassSetterDecoratorContext
+  | ClassFieldDecoratorContext;
+
+export function DependsOn<T extends object>(...names: (keyof PickProp<T>)[]): (_value: unknown, context: DependsOnContext) => void {
+  return (_value, context) => {
+      const meta = context.metadata as Record<PropertyKey, any>;
+
+      if (!Object.hasOwn(meta, $Dependents)) {
+        meta[$Dependents] = new Map<string, Set<string | symbol>>();
+      }
+
     for (const name of names) {
-      const existing = Reflect.getMetadata($Dependents, target.constructor, name as any) ?? [];
-      Reflect.defineMetadata($Dependents, Array.from(new Set([...existing, prop])), target.constructor, name as any);
+      const set = meta[$Dependents].get(name) ?? new Set();
+      set.add(context.name);
+      meta[$Dependents].set(name, set);
     }
   }
 }
 
 export function getDependents(target: any, prop: string): string[] {
-  return Reflect.getMetadata($Dependents, target.constructor, prop) ?? [];
+  const result = new Set<string>();
+  let meta = target.constructor[symMeta];
+  while (meta && meta !== Object.prototype) {
+    if (Object.hasOwn(meta, $Dependents)) {
+      meta[$Dependents].get(prop)?.forEach((d: string | symbol) => typeof d === 'string' && result.add(d));
+    }
+    meta = Object.getPrototypeOf(meta);
+  }
+
+  return [...result];
 }
 
 const $PureExpose = Symbol.for("$PureExpose");
 
-export function PureExpose(target: object, propertyKey: string | symbol) {
-  Reflect.defineMetadata($PureExpose, true, target.constructor, propertyKey);
+export function PureExpose<This extends object, V>(_value: (this: This, value: V) => void, context: ClassSetterDecoratorContext<This, V>) {
+  const meta = context.metadata as Record<PropertyKey, any>;
+
+  if (!Object.hasOwn(meta, $PureExpose)) {
+    meta[$PureExpose] = new Set<string | symbol>();
+  }
+
+  meta[$PureExpose].add(context.name);
 }
 
 export function getPureExpose(target: object): (string | symbol)[] {
-  const result: (string | symbol)[] = [];
+  const result = new Set<string | symbol>();
+  let meta = (target.constructor as any)[symMeta];
 
-  const constructor = target.constructor;
-  let prototype = constructor.prototype;
-  while (prototype && prototype !== Object.prototype) {
-    result.push(...
-      [
-        ...Object.getOwnPropertyNames(prototype),
-        ...Object.getOwnPropertySymbols(prototype)
-      ].filter(prop => Reflect.getMetadata($PureExpose, constructor, prop))
-    );
+  while (meta && meta !== Object.prototype) {
+    if (Object.hasOwn(meta, $PureExpose)) {
+      meta[$PureExpose].forEach((p: string | symbol) => result.add(p));
+    }
 
-    prototype = Object.getPrototypeOf(prototype);
+    meta = Object.getPrototypeOf(meta);
   }
 
-  return result;
+  return [...result];
 }
 
 const $Guard = Symbol.for("$Guard");
+const $GuardMembers = Symbol.for("$GuardMembers");
 
-export const Guarded = (predicate: GuardPredicate) => (target: any, prop?: string) => {
-  if (prop) {
-    Reflect.defineMetadata($Guard, predicate, target.constructor, prop);
-  } else {
-    Reflect.defineMetadata($Guard, predicate, target);
+type GuardContext =
+  | ClassDecoratorContext
+  | ClassMethodDecoratorContext
+  | ClassGetterDecoratorContext
+  | ClassSetterDecoratorContext
+  | ClassFieldDecoratorContext;
+
+export const Guarded = (predicate: GuardPredicate) => (_value: unknown, context: GuardContext) => {
+  const meta = context.metadata as Record<PropertyKey, any>;
+
+  if (context.kind === 'class') {
+    meta[$Guard] = predicate;
+    return;
   }
+
+  if (!Object.hasOwn(meta, $GuardMembers)) {
+    meta[$GuardMembers] = new Map<string | symbol, GuardPredicate>();
+  }
+
+  meta[$GuardMembers].set(context.name, predicate);
 }
 
 export function getGuardingPredicate(target: any, prop?: string): GuardPredicate | undefined {
-  const result = prop ? Reflect.getMetadata($Guard, target, prop) : undefined;
-  return result ?? Reflect.getMetadata($Guard, target);
+  let member: GuardPredicate | undefined;
+  let cls: GuardPredicate | undefined;
+
+  for (let meta = target[symMeta]; meta && meta !== Object.prototype; meta = Object.getPrototypeOf(meta)) {
+    if (prop && !member && Object.hasOwn(meta, $GuardMembers)) {
+      member = meta[$GuardMembers].get(prop);
+    }
+
+    if (!cls && Object.hasOwn(meta, $Guard)) {
+      cls = meta[$Guard];
+    }
+  }
+
+  return member ?? cls;
 }
 
 export async function hasObjectGuardAccess(socket: Socket, instance: object, prop?: string): Promise<boolean> {
