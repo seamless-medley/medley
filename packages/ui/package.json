@@ -41,7 +41,6 @@
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "readable-stream": "^4.7.0",
-    "reflect-metadata": "^0.2.1",
     "socket.io-client": "^4.7.2",
     "socket.io-msgpack-parser": "^3.0.2"
   },

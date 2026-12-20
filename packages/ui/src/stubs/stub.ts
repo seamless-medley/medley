@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { propertyDescriptorOf } from "@seamless-medley/utils";
 import type { WithoutEvents } from "@seamless-medley/remote";
 
@@ -42,18 +41,47 @@ export function StubOf<T>(wrapped: StubCtor<T>): Stub<T> {
   return Stubbed;
 }
 
-const $RemoteTimeout = Symbol.for("$RemoteTimeout");
+const symMeta: symbol = (Symbol as any).metadata ?? Symbol.for('Symbol.metadata');
 
-export const RemoteTimeout = (n: number = 60_000) => (target: any, prop?: string) => {
-  if (prop) {
-    Reflect.defineMetadata($RemoteTimeout, n, target.constructor, prop);
-  } else {
-    Reflect.defineMetadata($RemoteTimeout, n, target);
+const $RemoteTimeout = Symbol.for("$RemoteTimeout");
+const $RemoteTimeoutMembers = Symbol.for("$RemoteTimeoutMembers");
+
+type RemoteTimeoutContext =
+  | ClassDecoratorContext
+  | ClassMethodDecoratorContext
+  | ClassGetterDecoratorContext
+  | ClassSetterDecoratorContext
+  | ClassFieldDecoratorContext;
+
+export const RemoteTimeout = (n: number = 60_000) => (_value: unknown, context: RemoteTimeoutContext) => {
+  const meta = context.metadata as Record<PropertyKey, any>;
+
+  if (context.kind === 'class') {
+    meta[$RemoteTimeout] = n;
+    return;
   }
+
+  if (!Object.hasOwn(meta, $RemoteTimeoutMembers)) {
+    meta[$RemoteTimeoutMembers] = new Map<string | symbol, number>();
+  }
+
+  meta[$RemoteTimeoutMembers].set(context.name, n);
 }
 
-export function getRemoteTimeout(target: any, prop?: string) {
-  const result = prop ? Reflect.getMetadata($RemoteTimeout, target, prop) : undefined;
-  return result ?? Reflect.getMetadata($RemoteTimeout, target);
+export function getRemoteTimeout(target: any, prop?: string): number | undefined {
+  let member: number | undefined;
+  let cls: number | undefined;
+
+  for (let meta = target[symMeta]; meta && meta !== Object.prototype; meta = Object.getPrototypeOf(meta)) {
+    if (prop && member === undefined && Object.hasOwn(meta, $RemoteTimeoutMembers)) {
+      member = meta[$RemoteTimeoutMembers].get(prop);
+    }
+
+    if (cls === undefined && Object.hasOwn(meta, $RemoteTimeout)) {
+      cls = meta[$RemoteTimeout];
+    }
+  }
+
+  return member ?? cls;
 }
 
