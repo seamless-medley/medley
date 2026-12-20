@@ -50,7 +50,7 @@
     "mime-types": "^3.0.1",
     "minimatch": "11.0.13",
     "minisearch": "^7.1.0",
-    "mongodb": "7.4.0",
+    "mongodb": "7.10.1",
     "node-html-parser": "^9.0.22",
     "normalize-path": "^3.0.0",
     "notepack.io": "^3.0.1",
