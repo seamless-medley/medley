@@ -1,11 +1,15 @@
-import { createMedley, Medley } from '..';
+import { createMedley, Medley } from '../src/index.ts';
+import pkg from '../package.json' with { type: 'json' }
+
 import { extname } from 'node:path';
 import test, { ExecutionContext } from 'ava';
+
+const __dirname = import.meta.dirname;
 
 test.serial('Native module loading', t => {
   const info = Medley.getInfo();
   t.truthy(info);
-  t.is(info.versionString, require('../package.json').version);
+  t.is(info.versionString, pkg.version);
 });
 
 const tracks = ['mp3', 'opus', 'flac', 'ogg', 'wav', 'aiff'].map(ext => `${__dirname}/bensound-dance.${ext}`);
