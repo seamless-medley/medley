@@ -7,11 +7,9 @@
     "allowJs": true,
     "strict": true,
     "experimentalDecorators": true,
-    "esModuleInterop": true,
     "moduleResolution": "nodenext",
     "isolatedModules": true,
     "skipLibCheck": true,
-    "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true,
     "sourceMap": true,
     "noEmit": true

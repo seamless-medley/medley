@@ -10,7 +10,6 @@
     "isolatedModules": true,
     "strict": true,
     "experimentalDecorators": true,
-    "esModuleInterop": true,
     "moduleResolution": "nodenext",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,

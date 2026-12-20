@@ -8,7 +8,6 @@
     "removeComments": true,
     "isolatedModules": true,
     "strict": true,
-    "esModuleInterop": true,
     "moduleResolution": "nodenext",
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
