@@ -41,7 +41,7 @@ jobs:
 
       - uses: pnpm/action-setup@v6
         with:
-          version: 11.9.0
+          version: 12.30.1
 
       - name: Get pnpm store directory
         id: pnpm-cache

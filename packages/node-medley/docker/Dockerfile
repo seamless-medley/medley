@@ -3,7 +3,7 @@
 
 FROM node:26.15.1-bookworm
 
-RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@11.9.0
+RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@12.30.1
 
 RUN apt -y update \
     && apt -y install \

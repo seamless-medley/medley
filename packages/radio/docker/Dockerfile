@@ -1,6 +1,6 @@
 FROM node:26.15.1-bookworm-slim AS builder
 
-RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@11.9.0
+RUN npm install -g corepack@latest && corepack enable && corepack prepare pnpm@12.30.1
 
 # install build dependencies
 RUN apt update \

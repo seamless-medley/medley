@@ -79,12 +79,31 @@ async function packageApp() {
   // Create pnpm-workspace.yaml to allow build scripts
   await outputFile(join(packagePath, 'pnpm-workspace.yaml'), yaml.stringify({
     package: ["."],
-    allowBuilds: {
-      "@discordjs/opus": true,
-      "@parcel/watcher": true,
-      "bufferutil": true,
-      "mediasoup": true,
-      "ffmpeg-static": true
+    permissions: {
+      "@discordjs/opus": {
+        build: true
+      },
+      "@parcel/watcher": {
+        build: true
+      },
+      "bufferutil": {
+        build: true
+      },
+      "mediasoup": {
+        build: true
+      },
+      "ffmpeg-static": {
+        build: true
+      },
+      "@logtape/logtape": {
+        skills: false
+      },
+      "@tanstack/router-plugin": {
+        skills: false
+      },
+      "@tanstack/virtual-file-routes": {
+        skills: false
+      }
     }
   }));
 }

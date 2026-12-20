@@ -1,12 +1,34 @@
 packages:
   - packages/*
 
-peerDependencyRules:
-  ignoreMissing:
-    - "@babel/*"
-  allowedVersions:
-    "@discordjs/opus": "0.9"
-    rimraf: "3.0.2"
+ignoreWorkspaceCycles: true
+
+minimumReleaseAgeExclude:
+  - '@seamless-medley/medley'
+
+permissions:
+  '@discordjs/opus':
+    build: true
+  '@parcel/watcher':
+    build: true
+  bufferutil:
+    build: true
+  esbuild:
+    build: true
+  mediasoup:
+    build: true
+  ffmpeg-static:
+    build: true
+  less:
+    build: true
+  "@logtape/logtape":
+    skills: false
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/router-plugin":
+    skills: false
+  "@tanstack/virtual-file-routes":
+    skills: false
 
 allowedDeprecatedVersions:
   are-we-there-yet: "*"
@@ -23,18 +45,6 @@ allowedDeprecatedVersions:
 
 overrides:
   micromatch: ">=4.0.8"
-
-ignoreWorkspaceCycles: true
-
-allowBuilds:
-  '@discordjs/opus': true
-  '@parcel/watcher': true
-  '@swc/core': true
-  bufferutil: true
-  esbuild: true
-  mediasoup: true
-  ffmpeg-static: true
-  less: true
-
-minimumReleaseAgeExclude:
-  - '@seamless-medley/medley'
+  "@discordjs/opus:peer": "0.11"
+  "rimraf:peer": "3.0.2"
+  "@babel/*:peer": "-"
