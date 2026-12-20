@@ -17,16 +17,16 @@
         "./src/*"
       ]
     },
-    "outDir": "./dist",
-    "plugins": [
-      {
-        "name": "typescript-plugin-css-modules",
-        "options": {
-          "classnameTransform": "camelCase"
-        }
-      }
-    ]
+    "outDir": "./dist"
   },
+  "contentMappers": [
+    {
+      "package": "css-modules-content-mapper",
+      "options": {
+        "localsConvention": "camelCase"
+      }
+    }
+  ],
   "include": [
     "./src"
   ]
