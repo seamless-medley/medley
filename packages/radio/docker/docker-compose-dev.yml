@@ -1,0 +1,14 @@
+# Builds radio from the source of this repository, use it after docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose-dev.yml up --build
+services:
+  radio:
+    image: medley:dev
+    build:
+      context: ../../../
+      dockerfile: ./packages/radio/docker/Dockerfile
+
+  # Not built here, it takes too long. Build it yourself, and Compose uses the image as it is:
+  #   docker build -t stemia:dev ../../stemia
+  # Add `-f Dockerfile.cpu` to the build on a machine without an NVIDIA GPU
+  stemia:
+    image: stemia:dev

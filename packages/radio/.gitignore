@@ -1,1 +1,5 @@
 package/
+
+# Settings of a developer machine
+docker/docker-compose-local.yml
+docker/.env

@@ -8,9 +8,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: example
 
   radio:
-    build:
-      context: ../../../
-      dockerfile: ./packages/radio/docker/Dockerfile
+    image: ghcr.io/seamless-medley/medley:latest
     restart: unless-stopped
     depends_on:
       - mongo
@@ -21,6 +19,17 @@ services:
       LOG_PRETTY: hide-date,use-colors
       FORCE_COLOR: 3
     volumes:
-      - /Music-Station/medley/config.yml:/app/config.yml
-      - /Music-Station/musics:/data/musics
-      - /Music-Station/medley-drops:/data/medley-drops
+      # Change the left side of each mount to the files and folders of your machine
+      - ./config.yml:/app/config.yml
+      - ./musics:/data/musics
+      - ./medley-drops:/data/medley-drops
+
+  # Stem separation, optional. It needs an NVIDIA GPU, and `stemia.endpoint` in the config of radio
+  # points to it, for example `endpoint: stemia`.
+  # Anonymous mode is for a trusted, private network only, see the README of stemia for tokens
+  # stemia:
+  #   image: ghcr.io/seamless-medley/stemia:latest
+  #   gpus: all
+  #   environment:
+  #     FORCE_COLOR: 1
+  #     STEMIA_ALLOW_ANONYMOUS: 1
