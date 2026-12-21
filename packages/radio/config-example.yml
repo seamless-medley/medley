@@ -1,249 +1,187 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/seamless-medley/medley/982ae5fba5a24f128a1a6d96ddeed300fb060747/packages/radio/medley-schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/seamless-medley/medley/19abf75aa34ae9466331e3f8447f2400fa7f4201/packages/radio/medley-schema.json
+
+# An example configuration of Medley for Docker.
+# The paths are the ones inside the container, `docker/docker-compose.yml` mounts your own folders there.
 
 server:
   port: 3001
 
 db:
   driver: mongodb
-  url: mongodb://localhost:27017
+  # `mongo` is the service of the compose file, use `mongodb://localhost:27017` when running from source
+  url: mongodb://mongo:27017
   database: medley
   connectionOptions:
     auth:
       username: root
       password: example
 
+# Stem separation is optional, it enables the karaoke (vocals removal) switch of the stations.
+# The scheme and the port can be omitted, `stemia` (the service of the compose file) is the same as `ws://stemia:3002`
+# stemia:
+#   endpoint: stemia
+#
+#   # The object form, for a server which requires a token
+#   # endpoint:
+#   #   url: wss://stemia.example.com
+#   #   token: stm_...
+#
+#   # Number of tracks whose stems are kept, the default is 50
+#   # maxCacheEntries: 50
+
 stations:
   default:
-    name: Today FM
-    description: Various genres
-    # url: https://test.com
-    # iconURL: https://cdn.discordapp.com/emojis/742256196295065661
+    name: Night Owl Radio
+    description: Jazz, soul and everything after midnight
+
+    # Avoid repeating an artist within the last 50 tracks, `false` turns the check off
+    artistBacklog: 50
+
+    # Artist names with a similarity above this value (0 to 1) count as the same artist
     duplicationSimilarity: 0.5
+
     musicCollections:
-      bright:
-        description: Bright
+      pop:
+        description: Pop
         paths:
-          - D:\vittee\Google Drive\musics\bright
-      brokenhearted:
-        description: Broken Hearted
+          - /data/musics/pop
+      dance:
+        description: Dance & Electronic
         paths:
-          - D:\vittee\Google Drive\musics\brokenhearted
-      chill:
-        description: Chill
+          - /data/musics/dance
+      rock:
+        description: Rock
         paths:
-          - D:\vittee\Google Drive\musics\chill
-      groovy:
-        description: Groovy
+          - /data/musics/rock
+      jazz:
+        description: Jazz
         paths:
-          - D:\vittee\Google Drive\musics\groovy
-      hurt:
-        description: Hurt
+          - /data/musics/jazz
+      soul:
+        description: Soul & R&B
         paths:
-          - D:\vittee\Google Drive\musics\hurt
-      lonely:
-        description: Lonely
+          - /data/musics/soul
+
+      # Fresh tracks, a request from this collection does not make the station follow it
+      new-music:
+        description: New Music
         paths:
-          - D:\vittee\Google Drive\musics\lonely
-      lovesong:
-        description: Love Song
-        paths:
-          - D:\vittee\Google Drive\musics\lovesong
-      joyful:
-        description: Joyful
-        paths:
-          - D:\vittee\Google Drive\musics\joyful
-      upbeat:
-        description: Upbeat
-        paths:
-          - D:\vittee\Google Drive\musics\upbeat
-      new-released:
-        description: New Released
-        paths:
-          - D:\vittee\Google Drive\musics\new-released
+          - /data/musics/new-music
         disableLatch: true
         noFollowOnRequest: true
-      thai:
+
+      # An auxiliary collection cannot be used in a sequence, so a seasonal one never plays on its own
+      christmas:
         auxiliary: true
-        description: Thai
+        description: Christmas
         paths:
-          - M:\Repository\th
-      inter:
-        auxiliary: true
-        description: International
-        paths:
-          - M:\Repository\inter
+          - /data/musics/christmas
 
     profiles:
       default:
         name: Default profile
         followCollectionAfterRequestTrack: true
-        intros:
-          - E:\medley-drops\intros
-        requestSweepers:
-          - E:\medley-drops\your
 
+        # Folders to pick a file from, an intro when the profile starts, a sweeper when a request session begins
+        intros:
+          - /data/medley-drops/intros
+        requestSweepers:
+          - /data/medley-drops/request
+
+        # The station plays one crate after another, then starts over.
+        # A crate takes tracks from its collections and decides how many of them to play
         sequences:
-          # Randomly select this crate to play tracks from `new-released`, limited by one of [1, 1, 1, 2]
+          # Randomly picks the crate, plays 1 or 2 tracks (1 is three times as likely) from `new-music`
           - chance: random
             collections:
-              - id: new-released
+              - id: new-music
             limit:
               by: one-of
               list: [1, 1, 1, 2]
 
-          # This crate has 1/3 chance of being selected, play up to 2 tracks from `bright`
+          # Has a 1/3 chance of being picked, plays up to 2 tracks from `pop`
           - chance:
               yes: 1
               no: 2
             collections:
-              - id: bright
+              - id: pop
             limit:
               by: upto
               upto: 2
 
-          # This crate always play up to 2 tracks from `joyful`
+          # Always plays 1 to 2 tracks from `dance`
           - collections:
-              - id: joyful
-            limit:
-              by: upto
-              upto: 2
-
-          # This crate has 2/6 chance of being selected, play 1-2 tracks from `upbeat`
-          - chance:
-              yes: 2
-              no: 4
-            collections:
-              - id: upbeat
+              - id: dance
             limit:
               by: range
               range:
                 min: 1
                 max: 2
 
-          # This crate has 1/4 chance of being selected, play exactly 1 track from `groovy`
-          - chance:
-              yes: 1
-              no: 3
-            collections:
-              - id: groovy
+          # Always plays exactly 1 track from `rock`
+          - collections:
+              - id: rock
             limit: 1
 
-          # This crate always play 2-3 tracks from `chill`
+          # A compound crate, plays a track from either `jazz` or `soul`, `jazz` is twice as likely
           - collections:
-              - id: chill
-            limit:
-              by: range
-              range:
-                min: 2
-                max: 3
-
-          # This crate always play up to 2 tracks from `lovesong`
-          - collections:
-            - id: lovesong
-            limit:
-              by: upto
-              upto: 2
-
-          # A compound crate, always play a track from either `lonely` or `brokenhearted` (with weights)
-          - collections:
-              - id: lonely
+              - id: jazz
                 weight: 1
-              - id: brokenhearted
+              - id: soul
                 weight: 0.5
             limit:
               by: upto
               upto: 1
 
-          # This crate always play 1-2 tracks from `brokenhearted`
+          # Plays up to 2 tracks from `soul`
           - collections:
-              - id: brokenhearted
-            limit:
-              by: range
-              range:
-                min: 1
-                max: 2
-
-          # This crate has 1/3 chance of being selected, play 0 or 1 track from `hurt`
-          - chance:
-              yes: 1
-              no: 2
-            collections:
-              - id: hurt
-            limit:
-              by: upto
-              upto: 1
-
-          # This crate always play 1-2 tracks from `lonely`
-          - collections:
-              - id: lonely
-            limit:
-              by: range
-              range:
-                min: 1
-                max: 2
-
-          # This crate always play upto 2 tracks from `lovesong`
-          - collections:
-              - id: lovesong
+              - id: soul
             limit:
               by: upto
               upto: 2
 
-          # This crate has 1/2 chance of being selected, play upto 2 tracks from `chill`
-          - chance:
-              yes: 1
-              no: 1
-            collections:
-              - id: chill
-            limit:
-              by: upto
-              upto: 2
-
+        # A rule picks a sweeper from its folder `path` when a transition matches
         sweeperRules:
+          # Into a collection
           - to:
-              - lonely
-              - brokenhearted
-              - hurt
-            path: E:\medley-drops\to_blue
+              - new-music
+            path: /data/medley-drops/fresh
 
+          # Out of a collection
           - from:
-              - lonely
-              - brokenhearted
-              - hurt
+              - dance
+              - pop
+            path: /data/medley-drops/from_up
+
+          # From one group of collections into another
+          - from:
+              - rock
             to:
-              - lovesong
-              - chill
-            path: E:\medley-drops\blue_to_easy
-
-          - from:
-              - lonely
-              - brokenhearted
-              - hurt
-            to:
-              - upbeat
-              - groovy
-              - joyful
-            path: E:\medley-drops\blue_to_up
-
-          - to:
-              - upbeat
-              - groovy
-              - joyful
-            path: E:\medley-drops\to_up
-
-          - from:
-              - upbeat
-              - groovy
-              - joyful
-              - bright
-            path: E:\medley-drops\from_up
-
-          - to:
-              - new-released
-            path: E:\medley-drops\fresh
+              - jazz
+              - soul
+            path: /data/medley-drops/rock_to_easy
 
 automatons:
   medley:
-    botToken: 'invalid_token'
-    clientId: 'unknown_id'
+    botToken: 'your_bot_token'
+    clientId: 'your_app_id'
 
+# Streaming outputs of a station, `icy` is HTTP audio streaming at a mountpoint,
+# `shout` sends to an Icecast server, and `udp` sends the audio to an address
+# streaming:
+#   - type: icy
+#     station: default
+#     mountpoint: /default
+#     format:
+#       codec: mp3
+#       bitrate: 192
+#       sampleRate: 44100
+
+# WebRTC server, `announcedIp` is required when `ip` is `0.0.0.0` or `::`, or when the server is behind NAT
+# webrtc:
+#   listens:
+#     - protocol: udp
+#       ip: 0.0.0.0
+#       announcedIp: 192.168.1.10
+#       port: 10000
+#   bitrate: 128
