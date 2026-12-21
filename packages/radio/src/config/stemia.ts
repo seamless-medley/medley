@@ -1,6 +1,22 @@
 import { z } from "zod";
 
-const Url = z.url({ protocol: /^wss?$/ });
+const Url = z.string()
+  .transform((input: string): string => {
+    const text = input.trim();
+    const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1].toLowerCase();
+
+    if (scheme !== undefined && scheme !== 'ws' && scheme !== 'wss') {
+      return text;
+    }
+
+    const [, host = '', rest = ''] = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(text) ?? [];
+
+    const resolvedScheme = scheme ?? 'ws';
+    const port = resolvedScheme === 'ws' && host !== '' && !/:\d+$/.test(host) ? `:3002` : '';
+
+    return `${resolvedScheme}://${host}${port}${rest === '/' ? '' : rest}`;
+  })
+  .pipe(z.url({ protocol: /^wss?$/ }));
 
 /**
  * A stemia server, either its URL, or the URL along with the token it requires
