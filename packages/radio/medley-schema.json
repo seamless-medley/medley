@@ -168,7 +168,7 @@
           "title": "Endpoint",
           "description": "A stemia server, shorthand of `endpoints` for a single server. Either its WebSocket URL, or the URL along with the token it requires",
           "$ref": "#/$defs/stemiaEndpoint",
-          "examples": ["ws://localhost:3002", { "url": "wss://abc123-3002.proxy.runpod.net", "token": "stm_..." }]
+          "examples": ["stemia", "ws://localhost:3002", { "url": "wss://abc123-3002.proxy.runpod.net", "token": "stm_..." }]
         },
         "endpoints": {
           "title": "Endpoints",
@@ -208,22 +208,25 @@
   "required": ["db", "stations"],
   "additionalProperties": false,
   "$defs": {
+    "stemiaUrl": {
+      "title": "Stemia URL",
+      "description": "The WebSocket URL of a stemia server. The scheme and the port may be omitted, `ws://` is used without a scheme, and port 3002 without a port for `ws://`. `wss://` without a port uses 443",
+      "type": "string",
+      "pattern": "^([wW][sS]{1,2}://)?(\\[[0-9a-fA-F:.]+\\]|[^\\s/?#:\\[\\]]+)(:[0-9]+)?([/?#]\\S*)?$",
+      "examples": ["stemia", "stemia:3002", "ws://gpu-box:3002", "wss://stemia.example.com"]
+    },
     "stemiaEndpoint": {
       "title": "Stemia endpoint",
       "description": "A stemia server, either its WebSocket URL, or the URL along with the token it requires",
       "oneOf": [
         {
-          "type": "string",
-          "format": "uri",
-          "pattern": "^wss?://"
+          "$ref": "#/$defs/stemiaUrl"
         },
         {
           "type": "object",
           "properties": {
             "url": {
-              "type": "string",
-              "format": "uri",
-              "pattern": "^wss?://"
+              "$ref": "#/$defs/stemiaUrl"
             },
             "token": {
               "title": "Token",
