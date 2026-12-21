@@ -6,6 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
+# The bundled opus of sphn (audiopus_sys) declares a CMake minimum below 3.5, which recent CMake rejects
+ENV CMAKE_POLICY_VERSION_MINIMUM=3.5
+
 # CPU-only torch
 RUN pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
 
