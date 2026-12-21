@@ -174,25 +174,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # linux/amd64 gets the CUDA image, any other platform gets the CPU image
-      - name: Create and push the default manifests
-        run: |
-          IMAGE="${REGISTRY}/${IMAGE_NAME}"
-
-          TAGS=("${VERSION}")
-          if [[ "$IS_PRERELEASE" == "true" ]]; then
-            TAGS+=("${PRERELEASE_TAG}")
-          else
-            TAGS+=("${MAJOR_MINOR}" "${MAJOR}" "latest")
-          fi
-
-          ARGS=()
-          for t in "${TAGS[@]}"; do ARGS+=(-t "${IMAGE}:${t}"); done
-
-          docker buildx imagetools create "${ARGS[@]}" \
-            "${IMAGE}:${VERSION}-amd64" \
-            "${IMAGE}:${VERSION}-cpu-arm64"
-
       # The CPU image for hosts without an NVIDIA GPU
       - name: Create and push the CPU manifests
         run: |
@@ -210,4 +191,24 @@ jobs:
 
           docker buildx imagetools create "${ARGS[@]}" \
             "${IMAGE}:${VERSION}-cpu-amd64" \
+            "${IMAGE}:${VERSION}-cpu-arm64"
+
+      # Keep this step last: the package page shows the install command of the newest image version
+      # linux/amd64 gets the CUDA image, any other platform gets the CPU image
+      - name: Create and push the default manifests
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}"
+
+          TAGS=("${VERSION}")
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            TAGS+=("${PRERELEASE_TAG}")
+          else
+            TAGS+=("${MAJOR_MINOR}" "${MAJOR}" "latest")
+          fi
+
+          ARGS=()
+          for t in "${TAGS[@]}"; do ARGS+=(-t "${IMAGE}:${t}"); done
+
+          docker buildx imagetools create "${ARGS[@]}" \
+            "${IMAGE}:${VERSION}-amd64" \
             "${IMAGE}:${VERSION}-cpu-arm64"
