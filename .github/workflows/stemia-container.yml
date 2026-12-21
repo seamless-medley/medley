@@ -1,0 +1,213 @@
+name: Build and publish stemia to ghcr.io
+
+on:
+  push:
+    tags:
+      - 'stemia@v*'
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: seamless-medley/stemia
+  STEMIA_DIR: ./packages/stemia
+
+jobs:
+  extract-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package-version.outputs.version }}
+      major: ${{ steps.package-version.outputs.major }}
+      major_minor: ${{ steps.package-version.outputs.major_minor }}
+      is_prerelease: ${{ steps.package-version.outputs.is_prerelease }}
+      prerelease_tag: ${{ steps.package-version.outputs.prerelease_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            packages/stemia/pyproject.toml
+          sparse-checkout-cone-mode: false
+
+      - name: Extract version from pyproject.toml
+        id: package-version
+        run: |
+          VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('${STEMIA_DIR}/pyproject.toml', 'rb'))['project']['version'])")
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+
+          # A tag must match the version of the project
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME}" != "stemia@v${VERSION}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match the version ${VERSION} in pyproject.toml"
+            exit 1
+          fi
+
+          # PEP 440 pre-releases carry letters, such as 0.2.0rc1
+          if [[ "$VERSION" =~ [a-zA-Z] ]]; then
+            PRERELEASE_TAG=$(echo "$VERSION" | sed -E 's/^[0-9.]+([a-zA-Z]+).*/\1/')
+            echo "is_prerelease=true" >> $GITHUB_OUTPUT
+            echo "prerelease_tag=${PRERELEASE_TAG}" >> $GITHUB_OUTPUT
+          else
+            MAJOR="${VERSION%%.*}"
+            MINOR="${VERSION#*.}"
+            MINOR="${MINOR%%.*}"
+            echo "is_prerelease=false" >> $GITHUB_OUTPUT
+            echo "prerelease_tag=" >> $GITHUB_OUTPUT
+            echo "major=${MAJOR}" >> $GITHUB_OUTPUT
+            echo "major_minor=${MAJOR}.${MINOR}" >> $GITHUB_OUTPUT
+          fi
+
+  build-image:
+    needs: extract-version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # CUDA image, for hosts with an NVIDIA GPU
+          - name: gpu-amd64
+            runs-on: ubuntu-latest
+            platform: linux/amd64
+            dockerfile: Dockerfile
+            tag_suffix: amd64
+
+          # CPU images
+          - name: cpu-amd64
+            runs-on: ubuntu-latest
+            platform: linux/amd64
+            dockerfile: Dockerfile.cpu
+            tag_suffix: cpu-amd64
+
+          - name: cpu-arm64
+            runs-on: ubuntu-24.04-arm
+            platform: linux/arm64
+            dockerfile: Dockerfile.cpu
+            tag_suffix: cpu-arm64
+
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runs-on }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH_TAG: ${{ needs.extract-version.outputs.version }}-${{ matrix.tag_suffix }}
+
+    steps:
+      - name: Free disk space
+        if: matrix.name == 'gpu-amd64'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            packages/stemia
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.STEMIA_DIR }}
+          file: ${{ env.STEMIA_DIR }}/${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            STEMIA_VERSION=${{ needs.extract-version.outputs.version }}
+          tags: stemia:test
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          provenance: false
+          load: true
+          push: false
+
+      # The runner has no GPU, so this cannot test CUDA
+      - name: Smoke test
+        run: |
+          docker run --rm --entrypoint python stemia:test -c "import demucs, torch; print('torch', torch.__version__)"
+
+      - name: Log in to the Container registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        if: github.event_name == 'push'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.STEMIA_DIR }}
+          file: ${{ env.STEMIA_DIR }}/${{ matrix.dockerfile }}
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            STEMIA_VERSION=${{ needs.extract-version.outputs.version }}
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.ARCH_TAG }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.extract-version.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          provenance: false
+          push: true
+
+  push-images:
+    if: github.event_name == 'push'
+    needs:
+      - extract-version
+      - build-image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.extract-version.outputs.version }}
+      MAJOR: ${{ needs.extract-version.outputs.major }}
+      MAJOR_MINOR: ${{ needs.extract-version.outputs.major_minor }}
+      IS_PRERELEASE: ${{ needs.extract-version.outputs.is_prerelease }}
+      PRERELEASE_TAG: ${{ needs.extract-version.outputs.prerelease_tag }}
+    steps:
+      - name: Log in to the Container registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # linux/amd64 gets the CUDA image, any other platform gets the CPU image
+      - name: Create and push the default manifests
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}"
+
+          TAGS=("${VERSION}")
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            TAGS+=("${PRERELEASE_TAG}")
+          else
+            TAGS+=("${MAJOR_MINOR}" "${MAJOR}" "latest")
+          fi
+
+          ARGS=()
+          for t in "${TAGS[@]}"; do ARGS+=(-t "${IMAGE}:${t}"); done
+
+          docker buildx imagetools create "${ARGS[@]}" \
+            "${IMAGE}:${VERSION}-amd64" \
+            "${IMAGE}:${VERSION}-cpu-arm64"
+
+      # The CPU image for hosts without an NVIDIA GPU
+      - name: Create and push the CPU manifests
+        run: |
+          IMAGE="${REGISTRY}/${IMAGE_NAME}"
+
+          TAGS=("${VERSION}-cpu")
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            TAGS+=("${PRERELEASE_TAG}-cpu")
+          else
+            TAGS+=("${MAJOR_MINOR}-cpu" "${MAJOR}-cpu" "cpu")
+          fi
+
+          ARGS=()
+          for t in "${TAGS[@]}"; do ARGS+=(-t "${IMAGE}:${t}"); done
+
+          docker buildx imagetools create "${ARGS[@]}" \
+            "${IMAGE}:${VERSION}-cpu-amd64" \
+            "${IMAGE}:${VERSION}-cpu-arm64"
