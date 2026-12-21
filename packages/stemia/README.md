@@ -23,6 +23,16 @@ because anyone who reaches the port can use the server.
 docker run -d --gpus all -p 3002:3002 -e STEMIA_ALLOW_ANONYMOUS=1 stemia
 ```
 
+Then point Medley at the server.
+You can leave out the scheme and the port, so `stemia`, `stemia:3002` and `ws://stemia:3002` are the same endpoint.
+Medley adds `ws://`, and port 3002 for `ws://`.
+A `wss://` URL without a port uses the standard port 443.
+
+```yaml
+stemia:
+  endpoint: stemia
+```
+
 ### Token mode
 
 1. Make a token. The server prints it once, so copy it now.
