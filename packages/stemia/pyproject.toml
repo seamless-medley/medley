@@ -1,6 +1,6 @@
 [project]
 name = "stemia"
-version = "0.1.0"
+version = "0.1.1"
 description = "Stem separation service for Medley"
 authors = [
     { name = "Wittawas Nakkasem", email = "vittee@hotmail.com" }

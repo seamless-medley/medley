@@ -114,4 +114,5 @@ server {
 | `STEMIA_TOKENS_FILE` | `/data/tokens.json` | Where the token hashes are kept |
 | `STEMIA_ALLOW_ANONYMOUS` | off | `1` lets clients in without a token while no token exists. Use it on a trusted, private network only |
 | `STEMIA_MAX_INPUT_MB` | `200` | The largest input a client may upload |
+| `STEMIA_THREADS` | `2` on a GPU, torch's own default on a CPU | The CPU threads torch uses. On a GPU more threads only waste CPU, `0` restores the default of torch |
 
