@@ -104,9 +104,12 @@ void NullAudioDevice::run()
 
     constexpr seconds_t dropout = 0.3;
 
+    // Use the monotonic clock, like `performance.now()` in Node, which paces the consumers of this audio.
+    // `high_resolution_clock` is the wall clock on some platforms (libstdc++), and it can drift away from the monotonic one.
+    // The drift looks like lateness, so this thread catches up with a burst of blocks that nobody consumes, and that becomes a permanent delay.
     auto nowInSeconds = [] {
         return std::chrono::duration<double>(
-            std::chrono::high_resolution_clock::now().time_since_epoch()
+            std::chrono::steady_clock::now().time_since_epoch()
         ).count();
     };
 
