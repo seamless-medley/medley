@@ -9,6 +9,10 @@ services:
 
   # Not built here, it takes too long. Build it yourself, and Compose uses the image as it is:
   #   docker build -t stemia:dev ../../stemia
-  # Add `-f Dockerfile.cpu` to the build on a machine without an NVIDIA GPU
+  # It always uses the GPU, so the machine needs an NVIDIA GPU
   stemia:
     image: stemia:dev
+    gpus: all
+    environment:
+      FORCE_COLOR: 1
+      STEMIA_ALLOW_ANONYMOUS: 1
