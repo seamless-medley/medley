@@ -36,7 +36,7 @@ You can also run your own Medley instance, please see [Beta Testing Guide](https
 - 🚀 Multi-platform audio streaming
 - 🤖 Interactive Discord bot with slash commands
 - 🎵 Spotify Integration for easy track and artist requests
-- 🎤 Vocal Removal (Karaoke) for instant instrumental versions
+- 🎤 [Vocal Removal (Karaoke)](#vocal-removal-karaoke) with stem separation, so a station can play the instrumental version of its tracks
 
 ## Installation
 
@@ -120,6 +120,11 @@ Medley can send its audio output to the following targets:
 We welcome beta testers to try out the current version and provide valuable feedback.
 
 For instructions on how to set up and test Medley, please refer to our [Beta Testing Guide](https://github.com/seamless-medley/medley/wiki/Beta-Testing).
+
+## Vocal Removal (Karaoke)
+Medley can remove the vocals from the music, so when you switch a station to karaoke, the instrumental plays.
+
+The feature is optional and runs on a separate service called Stemia, so see [Stemia](https://github.com/seamless-medley/medley/wiki/Stemia) in the wiki to set it up.
 
 ## Spotify Integration
 See: [Beta Testing Guide](https://github.com/seamless-medley/medley/wiki/Beta-Testing#spotify-integration)
