@@ -64,13 +64,13 @@ def token_command(argv: list[str]) -> int:
 
 
 async def main():
-    from rich.logging import RichHandler
     from websockets.asyncio.server import serve
 
     import core
     from core.server import DEVICE, limit_threads
+    from logsetup import setup_logging
 
-    logging.basicConfig(level=logging.INFO, handlers=[RichHandler(rich_tracebacks=True, show_path=False)])
+    setup_logging()
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
     log.info("separating on the %s, torch uses %d CPU thread(s)", DEVICE, limit_threads())

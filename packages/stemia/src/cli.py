@@ -9,11 +9,11 @@ from pathlib import Path
 
 from core.workers.stem import demucs_separate
 from core.workers.measure import measure_offset, measure_lufs
+from logsetup import setup_logging
 
-from rich.logging import RichHandler
 from rich.progress import Progress, BarColumn, TimeElapsedColumn, TaskProgressColumn
 
-logging.basicConfig(level=logging.INFO, handlers=[RichHandler(rich_tracebacks=True)])
+setup_logging()
 log = logging.getLogger("stemia.stem")
 
 # Suppress unauthenticated HF Hub warning — model is pre-cached in Docker; locally rate limits are fine
