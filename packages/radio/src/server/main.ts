@@ -1,5 +1,10 @@
 /// <reference path="main.d.ts" />
 
+// The standard decorators keep their metadata in `context.metadata`, and `tsc` only provides it when `Symbol.metadata` exists.
+// Node does not define it, so the compiled output fails at the first decorated class without this. `tsx` has its own fallback.
+// Keep this above the imports, and use the same symbol as the `Symbol.for` fallback of `socket/decorator.ts`.
+(Symbol as any).metadata ??= Symbol.for('Symbol.metadata');
+
 export * from '../core';
 
 import { isString } from 'lodash';
