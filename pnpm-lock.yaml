@@ -452,8 +452,8 @@ importers:
   packages/remote:
     devDependencies:
       '@seamless-medley/medley':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.2
+        version: 0.6.2
       '@seamless-medley/radio':
         specifier: ../radio
         version: link:../radio
@@ -494,8 +494,8 @@ importers:
         specifier: ^9.4.0
         version: 9.9.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@seamless-medley/medley':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.2
+        version: 0.6.2
       '@seamless-medley/remote':
         specifier: ../remote
         version: link:../remote
@@ -2005,10 +2005,6 @@ packages:
   '@sapphire/snowflake@3.5.5':
     resolution: {integrity: sha512-xzvBr1Q1c4lCe7i6sRnrofxeO1QTP/LKQ6A6qy0iB4x5yfiSfARMEQEghojzTNALDTcv8En04qYNIco9/K9eZQ==}
     engines: {node: '>=v14.0.0', npm: '>=7.0.0'}
-
-  '@seamless-medley/medley@0.6.0':
-    resolution: {integrity: sha512-g06RV5Ev7QxKoEFAVOKkJt2EA5n8nGX3bnoN2pyTGXUZJlqs+SGw5lD+1cyCC1XV39EphllS4fUSYB386xQ/Yw==}
-    engines: {node: '>=18'}
 
   '@seamless-medley/medley@0.6.2':
     resolution: {integrity: sha512-hjaHc3xdSP40J0q5lcrcq7+I5xtbwKfyBEbR+YCMJda8kTuNEFTGiQgSIs+TUX32zqqkJUZdGfOnWycXQ50uLQ==}
@@ -6650,10 +6646,6 @@ snapshots:
       lodash: 4.18.1
 
   '@sapphire/snowflake@3.5.5': {}
-
-  '@seamless-medley/medley@0.6.0':
-    dependencies:
-      node-gyp-build: 4.8.4
 
   '@seamless-medley/medley@0.6.2':
     dependencies:
