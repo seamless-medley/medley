@@ -68,9 +68,12 @@ async def main():
     from websockets.asyncio.server import serve
 
     import core
+    from core.server import DEVICE, limit_threads
 
     logging.basicConfig(level=logging.INFO, handlers=[RichHandler(rich_tracebacks=True, show_path=False)])
     logging.getLogger("httpx2").setLevel(logging.WARNING)
+
+    log.info("separating on the %s, torch uses %d CPU thread(s)", DEVICE, limit_threads())
 
     host = os.environ.get("STEMIA_HOST", "0.0.0.0")
     port = int(os.environ.get("STEMIA_PORT", "3002"))
