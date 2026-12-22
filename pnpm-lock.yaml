@@ -286,8 +286,8 @@ importers:
         specifier: ^2.3.0
         version: 2.6.0
       '@seamless-medley/medley':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.6.2
+        version: 0.6.2
       '@seamless-medley/remote':
         specifier: ../remote
         version: link:../remote
@@ -2008,6 +2008,10 @@ packages:
 
   '@seamless-medley/medley@0.6.0':
     resolution: {integrity: sha512-g06RV5Ev7QxKoEFAVOKkJt2EA5n8nGX3bnoN2pyTGXUZJlqs+SGw5lD+1cyCC1XV39EphllS4fUSYB386xQ/Yw==}
+    engines: {node: '>=18'}
+
+  '@seamless-medley/medley@0.6.2':
+    resolution: {integrity: sha512-hjaHc3xdSP40J0q5lcrcq7+I5xtbwKfyBEbR+YCMJda8kTuNEFTGiQgSIs+TUX32zqqkJUZdGfOnWycXQ50uLQ==}
     engines: {node: '>=18'}
 
   '@sec-ant/readable-stream@0.4.1':
@@ -6648,6 +6652,10 @@ snapshots:
   '@sapphire/snowflake@3.5.5': {}
 
   '@seamless-medley/medley@0.6.0':
+    dependencies:
+      node-gyp-build: 4.8.4
+
+  '@seamless-medley/medley@0.6.2':
     dependencies:
       node-gyp-build: 4.8.4
 
