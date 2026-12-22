@@ -25,6 +25,28 @@ VERSION = os.environ.get("STEMIA_VERSION", "unknown")
 # The device demucs `Separator` separates on, it uses CUDA whenever available, and the CPU otherwise
 DEVICE = "gpu" if torch.cuda.is_available() else "cpu"
 
+# The threads torch uses for its work on the CPU, the default of torch is one per core.
+# On a GPU the CPU only decodes, encodes and feeds the GPU, so the default is wasteful.
+# A separation took 10.5 s at 636-712% CPU with 20 threads, and 8.5 s at 104% CPU with 2 threads (RTX 3060 Ti, one track).
+# The wasted CPU starves the other processes of the host, such as the radio, whose audio then skips.
+# On the CPU device the threads do the separation itself, so torch keeps its default there.
+# `STEMIA_THREADS` overrides it, 0 means the default of torch
+GPU_THREADS = 2
+
+
+def limit_threads() -> int:
+    configured = os.environ.get("STEMIA_THREADS", "").strip()
+
+    if configured:
+        threads = int(configured)
+    else:
+        threads = GPU_THREADS if DEVICE == "gpu" else 0
+
+    if threads > 0:
+        torch.set_num_threads(threads)
+
+    return torch.get_num_threads()
+
 # Jobs (running + waiting) the server holds at once, a job beyond this is refused as busy.
 # Raising it hides the upload time of the next track behind the current job,
 # but a client which sees the server as free may then queue behind another client.
