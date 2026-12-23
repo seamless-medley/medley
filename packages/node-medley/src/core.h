@@ -154,6 +154,8 @@ private:
 
     static uint32_t audioRequestId;
 
+    CriticalSection audioRequestsLock;
+
     std::map<uint32_t, std::shared_ptr<audio_req::AudioRequest>> audioRequests;
 
     using NativeAudioFormat = AudioData::Pointer<

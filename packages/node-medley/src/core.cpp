@@ -592,12 +592,16 @@ void Medley::audioDeviceUpdate(juce::AudioIODevice* device, const medley::Medley
     int latencyInSamples = engine->getOutputLatency();
     ProcessSpec audioSpec{ config.sampleRate, (uint32)numSamples, (uint32)numChannels };
 
+    const ScopedLock sl(audioRequestsLock);
+
     for (auto& [id, req] : audioRequests) {
         req->processor->prepare(audioSpec, latencyInSamples);
     }
 }
 
 void Medley::audioData(const AudioSourceChannelInfo& originalInfo, double timestamp) {
+    const ScopedLock sl(audioRequestsLock);
+
     for (auto& [id, req] : audioRequests) {
         AudioBuffer<float> buffer(originalInfo.buffer->getNumChannels(), originalInfo.buffer->getNumSamples());
 
@@ -880,7 +884,11 @@ std::shared_ptr<audio_req::AudioRequest> Medley::registerAudioRequest(uint32_t i
         gain
     );
 
-    audioRequests.emplace(id, request);
+    {
+        const ScopedLock sl(audioRequestsLock);
+        audioRequests.emplace(id, request);
+    }
+
     return request;
 }
 
@@ -985,10 +993,21 @@ Napi::Value Medley::reqAudioDispose(const CallbackInfo& info) {
 
     auto streamId = static_cast<uint32_t>(info[0].As<Number>().Int32Value());
 
-    auto it = audioRequests.find(streamId);
-    if (it != audioRequests.end()) {
-        it->second->running = false;
-        audioRequests.erase(it);
+    // Hold the request here, so it is not destroyed while the lock is held
+    std::shared_ptr<audio_req::AudioRequest> removed;
+
+    {
+        const ScopedLock sl(audioRequestsLock);
+
+        auto it = audioRequests.find(streamId);
+        if (it != audioRequests.end()) {
+            removed = std::move(it->second);
+            audioRequests.erase(it);
+        }
+    }
+
+    if (removed) {
+        removed->running = false;
         return Boolean::From(env, true);
     }
 
