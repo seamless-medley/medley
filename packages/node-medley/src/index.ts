@@ -68,7 +68,8 @@ Medley.prototype.requestAudioStream = async function(options: RequestAudioOption
 
   const waitForBuffer = (sampleSize: number) => new Promise<void>((resolve) => {
     const check = () => {
-      if (getSamplesReady() >= sampleSize) {
+      // Stop polling when the stream is gone, because a disposed stream never has samples again
+      if (stream.destroyed || getSamplesReady() >= sampleSize) {
         resolve();
         return;
       }
@@ -89,6 +90,11 @@ Medley.prototype.requestAudioStream = async function(options: RequestAudioOption
     objectMode: false,
     read: async (size: number) => {
       await waitForBuffer(buffering);
+
+      if (stream.destroyed) {
+        return;
+      }
+
       stream.push(await consume(size));
     }
   });
@@ -122,11 +128,17 @@ Medley.prototype.requestAudioStream = async function(options: RequestAudioOption
       return this.updateAudioStream(streamId, newOptions)
     },
     getLatency: () => {
+      const outputLatency = this['*$reqAudio$getLatency'](streamId);
+
+      // The native call has nothing to report once the stream is disposed
+      if (outputLatency === undefined) {
+        return 0;
+      }
+
       // Samples waiting in the native ring buffer, not yet pulled into the stream
       const r = buffering + getSamplesReady() + (stream.readableLength / bytesPerSample / 2);
       const bufferDelay = (r / sampleRate * 1000);
-      return bufferDelay + this['*$reqAudio$getLatency'](streamId);
-
+      return bufferDelay + outputLatency;
     },
     getFx: type => this['*$reqAudio$getFx'](streamId, type) as never,
     setFx: (type, params) => this['*$reqAudio$setFx'](streamId, type, params)
