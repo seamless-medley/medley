@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cmath>
 #include "core.h"
 
 using namespace std::literals::chrono_literals;
@@ -773,6 +774,12 @@ Napi::Value Medley::requestAudioStream(const CallbackInfo& info) {
 
     auto requestedSampleRate = options.Has("sampleRate") ? options.Get("sampleRate") : env.Undefined();
     auto outSampleRate = (!requestedSampleRate.IsNull() && !requestedSampleRate.IsUndefined()) ? requestedSampleRate.ToNumber().DoubleValue() : sampleRate;
+
+    // The resampler accepts a ratio between 1/256 and 256, so this also rejects 0, negative values and NaN
+    if (!std::isfinite(outSampleRate) || outSampleRate < 1 || !src_is_valid_ratio(outSampleRate / device->getCurrentSampleRate())) {
+        TypeError::New(env, "Invalid sampleRate").ThrowAsJavaScriptException();
+        return env.Undefined();
+    }
 
     uint32_t bufferSize = (uint32_t)(sampleRate * 0.25f);
     {
