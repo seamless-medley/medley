@@ -22,9 +22,14 @@ public:
     int process(const float* in, long inNumSamples, float* out, long outNumSamples, long& numSamplesUsed);
 
     double getRatio() const { return ratio; }
+
+    bool isValid() const { return state != nullptr; }
+
+    const char* getError() const { return src_strerror(error); }
 private:
     double ratio;
     Quality quality;
+    int error = 0;
 
     SRC_STATE* state = nullptr;
 };

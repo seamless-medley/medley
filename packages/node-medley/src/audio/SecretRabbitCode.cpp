@@ -5,9 +5,11 @@ SecretRabbitCode::SecretRabbitCode(int inRate, int outRate, SecretRabbitCode::Qu
     ratio((double)outRate / (double)inRate),
     quality(quality)
 {
-    int error;
     state = src_new((int)quality, 1, &error);
-    reset();
+
+    if (state) {
+        reset();
+    }
 }
 
 SecretRabbitCode::~SecretRabbitCode() {
@@ -15,10 +17,17 @@ SecretRabbitCode::~SecretRabbitCode() {
 }
 
 void SecretRabbitCode::reset() {
-    src_reset(state);
+    if (state) {
+        src_reset(state);
+    }
 }
 
 int SecretRabbitCode::process(const float* in, long inNumSamples, float* out, long outNumSamples, long& numSamplesUsed) {
+    if (!state) {
+        numSamplesUsed = 0;
+        return 0;
+    }
+
     SRC_DATA data{
         in,
         out,

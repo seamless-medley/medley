@@ -789,14 +789,22 @@ Napi::Value Medley::requestAudioStream(const CallbackInfo& info) {
     auto gain = (!gainJS.IsNull() && !gainJS.IsUndefined()) ? gainJS.ToNumber().FloatValue() : 1.0f;
     auto fx = options.Has("fx") ? options.Get("fx") : env.Undefined();
 
+    std::string error;
+
     auto request = registerAudioRequest(
         audioRequestId,
         audioFormat,
         outSampleRate,
         bufferSize,
         gain,
-        fx
+        fx,
+        error
     );
+
+    if (!request) {
+        Napi::Error::New(env, "Could not create the audio request: " + error).ThrowAsJavaScriptException();
+        return env.Undefined();
+    }
 
     auto result = Object::New(env);
     //
@@ -809,7 +817,7 @@ Napi::Value Medley::requestAudioStream(const CallbackInfo& info) {
     return result;
 }
 
-std::shared_ptr<audio_req::AudioRequest> Medley::registerAudioRequest(uint32_t id, AudioRequestFormat audioFormat, double outSampleRate, uint32_t bufferSize, float gain, Napi::Value fx) {
+std::shared_ptr<audio_req::AudioRequest> Medley::registerAudioRequest(uint32_t id, AudioRequestFormat audioFormat, double outSampleRate, uint32_t bufferSize, float gain, Napi::Value fx, std::string& error) {
     auto audioConveter = audioConverters.find(audioFormat);
     if (audioConveter == audioConverters.end()) {
         switch (audioFormat) {
@@ -827,6 +835,7 @@ std::shared_ptr<audio_req::AudioRequest> Medley::registerAudioRequest(uint32_t i
                 break;
 
             default:
+                error = "unsupported format";
                 return nullptr;
         }
     }
@@ -883,6 +892,13 @@ std::shared_ptr<audio_req::AudioRequest> Medley::registerAudioRequest(uint32_t i
         processor,
         gain
     );
+
+    for (auto& resampler : request->resamplers) {
+        if (!resampler->isValid()) {
+            error = resampler->getError();
+            return nullptr;
+        }
+    }
 
     {
         const ScopedLock sl(audioRequestsLock);

@@ -150,7 +150,7 @@ private:
 
     void emitDeckEvent(const std::string& name, medley::Deck& deck, medley::TrackPlay& track);
 
-    std::shared_ptr<audio_req::AudioRequest> registerAudioRequest(uint32_t id, AudioRequestFormat audioFormat, double outSampleRate, uint32_t bufferSize, float gain, Napi::Value fx);
+    std::shared_ptr<audio_req::AudioRequest> registerAudioRequest(uint32_t id, AudioRequestFormat audioFormat, double outSampleRate, uint32_t bufferSize, float gain, Napi::Value fx, std::string& error);
 
     static uint32_t audioRequestId;
 
