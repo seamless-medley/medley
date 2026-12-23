@@ -2,6 +2,7 @@ import { createMedley, Medley } from '../src/index.ts';
 import pkg from '../package.json' with { type: 'json' }
 
 import { extname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import test, { ExecutionContext } from 'ava';
 
 const __dirname = import.meta.dirname;
@@ -109,4 +110,139 @@ test('Null Audio Device playback', t => {
     });
   });
 })
+
+// The audio streams below share one engine on the null device, it runs in real time
+let shared: ReturnType<typeof createMedley>['medley'] | undefined;
+
+const getPlayingMedley = () => {
+  if (!shared) {
+    const { medley, queue } = createMedley({ skipDeviceScanning: true });
+
+    medley.setAudioDevice({ type: 'Null', device: 'Null Device' });
+
+    for (let i = 0; i < 3; i++) {
+      queue.add(tracks[0]);
+    }
+
+    medley.play();
+    shared = medley;
+  }
+
+  return shared;
+}
+
+test.after.always(() => {
+  shared?.stop(false);
+});
+
+// Internal native call, the number of samples that wait in the ring buffer of a stream
+const getSamplesReady = (medley: object, id: number) => (medley as any)['*$reqAudio$getSamplesReady'](id) as number;
+
+const countTimeouts = () => process.getActiveResourcesInfo().filter(resource => resource === 'Timeout').length;
+
+test.serial('Resampled audio stream keeps its sample rate', async t => {
+  t.timeout(15_000);
+
+  const medley = getPlayingMedley();
+
+  const a = await medley.requestAudioStream({ format: 'Int16LE', sampleRate: 48_000 });
+  const b = await medley.requestAudioStream({ format: 'Int16LE', sampleRate: 44_100 });
+
+  let framesA = 0;
+  let framesB = 0;
+
+  a.stream.on('data', (data: Buffer) => { framesA += data.length / 2 / 2; });
+  b.stream.on('data', (data: Buffer) => { framesB += data.length / 2 / 2; });
+
+  await sleep(3000);
+
+  medley.deleteAudioStream(a.id);
+  medley.deleteAudioStream(b.id);
+
+  t.true(framesA > 0 && framesB > 0, 'Both streams must deliver audio');
+
+  const ratio = framesA / framesB;
+  const expected = 48_000 / 44_100;
+
+  t.true(Math.abs(ratio / expected - 1) < 0.01, `Frames ratio ${ratio}, expected ${expected}`);
+});
+
+test.serial('A stalled audio stream skips its stale backlog', async t => {
+  t.timeout(10_000);
+
+  const medley = getPlayingMedley();
+
+  const { id, stream } = await medley.requestAudioStream({ format: 'Int16LE', sampleRate: 44_100 });
+
+  // Nobody reads the stream, so its ring buffer fills up and overflows
+  await sleep(1000);
+  const stalled = getSamplesReady(medley, id);
+
+  stream.on('data', () => {});
+  await sleep(200);
+  const resumed = getSamplesReady(medley, id);
+
+  medley.deleteAudioStream(id);
+
+  t.true(stalled > 4000, `The ring buffer should be nearly full while stalled, got ${stalled} samples`);
+  t.true(resumed < 4000, `The backlog should be skipped after reading resumes, got ${resumed} samples`);
+});
+
+test.serial('A disposed audio stream stops polling and reports no latency', async t => {
+  t.timeout(10_000);
+
+  const medley = getPlayingMedley();
+  const before = countTimeouts();
+
+  const { id, stream, getLatency } = await medley.requestAudioStream({ format: 'Int16LE', sampleRate: 44_100 });
+  stream.on('data', () => {});
+
+  await sleep(300);
+  medley.deleteAudioStream(id);
+  await sleep(500);
+
+  t.is(getLatency(), 0);
+  t.true(countTimeouts() <= before, 'The polling timer must not stay behind');
+});
+
+test.serial('Audio streams can be created and disposed while playing', async t => {
+  t.timeout(15_000);
+
+  const medley = getPlayingMedley();
+  const end = Date.now() + 3000;
+
+  let created = 0;
+
+  const worker = async () => {
+    while (Date.now() < end) {
+      const { id, stream } = await medley.requestAudioStream({ format: 'FloatLE', sampleRate: 48_000 });
+      stream.on('data', () => {});
+
+      await sleep(Math.random() * 20);
+
+      medley.deleteAudioStream(id);
+      created++;
+    }
+  }
+
+  await t.notThrowsAsync(Promise.all([worker(), worker(), worker(), worker()]));
+  t.true(created > 0);
+});
+
+test.serial('Rejects a sample rate that cannot be resampled', async t => {
+  t.timeout(10_000);
+
+  const medley = getPlayingMedley();
+
+  for (const sampleRate of [0, -1, NaN, Infinity, 1e9]) {
+    await t.throwsAsync(
+      medley.requestAudioStream({ format: 'Int16LE', sampleRate }),
+      { message: /Invalid sampleRate/ },
+      `sampleRate: ${sampleRate}`
+    );
+  }
+
+  const { id } = await medley.requestAudioStream({ format: 'Int16LE', sampleRate: 48_000 });
+  t.true(medley.deleteAudioStream(id));
+});
 
