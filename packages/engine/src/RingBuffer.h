@@ -19,17 +19,13 @@ public:
     }
 
     RingBuffer(const RingBuffer& other)
-        :
-        numChannels(other.numChannels),
-        fifo(other.fifo.getTotalSize())
+        : RingBuffer(other.numChannels, other.numSamples)
     {
 
     }
 
     RingBuffer(RingBuffer&& other)
-        :
-        numChannels(other.numChannels),
-        fifo(other.fifo)
+        : RingBuffer(other.numChannels, other.numSamples)
     {
 
     }
@@ -38,8 +34,11 @@ public:
     {
         auto numToDo = jmin(this->numSamples, numSamples);
 
-        if (fifo.getFreeSpace() <= 0) {
-            fifo.reset();
+        // Only the consumer moves the read position, so the producer cannot clear the backlog itself.
+        // It drops this block and tells the consumer to skip the stale backlog.
+        if (fifo.getFreeSpace() < numToDo) {
+            overflowed = true;
+            return 0;
         }
 
         auto w = fifo.write(numToDo);
@@ -64,6 +63,11 @@ public:
 
     int read(AudioBuffer<SampleType>& dest, int numSamples)
     {
+        if (overflowed.exchange(false)) {
+            // The consumer fell behind, so what is queued is stale. Skip it, as the old reset did.
+            fifo.read(fifo.getNumReady());
+        }
+
         auto numToDo = jmin(fifo.getNumReady(), dest.getNumSamples(), numSamples);
         auto channels = jmin(dest.getNumChannels(), numChannels);
 
@@ -90,4 +94,5 @@ private:
 
     AudioBuffer<SampleType> audioData;
     AbstractFifo fifo;
+    std::atomic<bool> overflowed { false };
 };
