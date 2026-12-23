@@ -46,21 +46,26 @@ void AudioRequestProcessor::Process(uint64_t requestedNumSamples)
 
     if (request->inSampleRate != request->requestedSampleRate)
     {
-        outSamples = roundToInt(numSamples * (double)request->requestedSampleRate / (double)request->inSampleRate);
-        resampleBuffer = std::make_unique<juce::AudioBuffer<float>>(numChannels, outSamples);
+        // Give the resampler more room than the exact ratio needs.
+        // With an exact size it can stop before it has taken all the input, and the input left over is lost,
+        // because it was already read from the ring buffer.
+        auto capacity = roundToInt(numSamples * (double)request->requestedSampleRate / (double)request->inSampleRate) + 32;
+        resampleBuffer = std::make_unique<juce::AudioBuffer<float>>(numChannels, capacity);
 
         long used = 0;
-        int actualSamples = outSamples;
+        int actualSamples = 0;
 
         for (int i = 0; i < numChannels; i++) {
             actualSamples = request->resamplers[i]->process(
                 tempBuffer.getReadPointer(i),
                 numSamples,
                 resampleBuffer->getWritePointer(i),
-                outSamples,
+                capacity,
                 used
             );
         }
+
+        jassert(used == (long)numSamples);
 
         sourceBuffer = resampleBuffer.get();
         outSamples = actualSamples;
